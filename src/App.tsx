@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Edition, Story } from './content/schema.ts'
 import { Article } from './Article.tsx'
-import { Feed } from './Feed.tsx'
+import { Feed, goTo } from './Feed.tsx'
 
 declare global { interface Window { __EDITION__?: Edition } }
 
@@ -29,6 +29,7 @@ export function App() {
   const [openId, setOpenId] = useState(inHash)
   const [shown, setShown] = useState<Story>() // stays while the page slides away
   const page = useRef<HTMLDivElement>(null)
+  const feed = useRef<HTMLElement>(null)
   const cameFromFeed = useRef(false)
 
   const fetchEdition = useCallback(() => {
@@ -83,11 +84,13 @@ export function App() {
   const total = edition.stories.length
   return (
     <>
-      <header className="bar" style={{ '--p': Math.min(1, (seen + 1) / total) } as CSSProperties}>
-        <span>{day(edition.date)}{edition.sample && ', sample'}</span>
-        <span>{seen < total ? `${seen + 1}/${total}` : 'done'}</span>
+      <header className="bar" style={{ '--p': Math.min(1, seen / total) } as CSSProperties}>
+        {seen === 0
+          ? <span>{day(edition.date)}{edition.sample && ', sample'}</span>
+          : <button onClick={() => goTo(feed.current!, 0)}>Headlines</button>}
+        <span className="count">{seen === 0 ? `${total} stories` : seen <= total ? `${seen}/${total}` : 'done'}</span>
       </header>
-      <Feed edition={edition} covered={!!story} onSeen={setSeen} onOpen={open} />
+      <Feed edition={edition} covered={!!story} root={feed} seen={seen} onSeen={setSeen} onOpen={open} />
       <div className={story ? 'page open' : 'page'} ref={page} role="dialog" aria-modal="true" aria-label="Breakdown" tabIndex={-1}>
         <div className="back"><button onClick={close}>Back to today</button></div>
         {shown && <Article story={shown} />}

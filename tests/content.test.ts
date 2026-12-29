@@ -12,6 +12,8 @@ test('the sample edition is valid and uses every diagram type', () => {
 })
 test.each<[string, (e: any) => void]>([
   ['an unknown logo', (e) => { e.stories[0].icons = ['cobol'] }],
+  ['a story that does not say what was affected', (e) => { delete e.stories[0].affected }],
+  ['a story that does not say when', (e) => { e.stories[0].when = ' ' }],
   ['a story without a source', (e) => { e.stories[0].sources = [] }],
   ['an unsafe source link', (e) => { e.stories[0].sources[0].url = 'javascript:alert(1)' }],
   ['two stories with the same id', (e) => { e.stories[1].id = e.stories[0].id }],

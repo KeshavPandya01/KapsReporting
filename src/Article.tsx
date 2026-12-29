@@ -9,7 +9,9 @@ export function Article({ story: s }: { story: Story }) {
       <h1>{s.headline}</h1>
       <dl className="qa">
         <div><dt>What happened</dt><dd>{s.summary}</dd></div>
-        <div><dt>Does it affect me?</dt><dd>{s.affects}</dd></div>
+        <div><dt>What was affected</dt><dd>{s.affected}</dd></div>
+        <div><dt>When it happened</dt><dd>{s.when}</dd></div>
+        <div><dt>Does it affect me?</dt><dd>{s.affectsYou}</dd></div>
         <div><dt>What should I do?</dt><dd>{s.action}</dd></div>
       </dl>
       <Figure data={s.figure} />

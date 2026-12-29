@@ -12,7 +12,7 @@ let html = read('index.html')
   .replace(/<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+)"[^>]*>/g, (_, f) => `<style>${read(f)}</style>`)
 let code = ''
 html = html.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/, (_, f) => { code = read(f); return '' })
-  .replace('</title>', () => '</title>\n    <meta name="claude:search" content="A phone-first daily tech news feed for developers, in a dark theme with code-style type and technology logos. Swipe through five sample stories, each with a small diagram, and open one to read a layer-by-layer breakdown with checks, a timeline and sources.">')
+  .replace('</title>', () => '</title>\n    <meta name="claude:search" content="A phone-first daily tech news feed for developers, in a dark theme with code-style type and technology logos. It opens on a list of headlines saying what happened, what was affected and when. Swipe through the sample stories, each with a small diagram, and open one to read a layer-by-layer breakdown with checks, a timeline and sources.">')
   .replace('</body>', () => `<script>window.__EDITION__=${safe(read(`content/${latest}.json`))}</script><script type="module">${safe(code)}</script></body>`)
 writeFileSync(new URL('one-file.html', dist), html)
 console.log(`dist-preview/one-file.html, ${Math.round(html.length / 1024)} KB`)

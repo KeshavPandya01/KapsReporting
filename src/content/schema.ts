@@ -37,9 +37,12 @@ export const story = z.object({
   kind: z.enum(['Breach', 'Vulnerability', 'Outage', 'Language update', 'AI launch', 'Tool update']),
   urgency: z.enum(['act-now', 'plan', 'know']),
   icons: z.array(icon).min(1).max(3),
+  /** Says what happened and names who or what it happened to. */
   headline: text.max(70),
   summary: text.max(180),
-  affects: text,
+  affected: text.max(42),
+  when: text.max(32),
+  affectsYou: text,
   action: text,
   trust: text,
   figure,

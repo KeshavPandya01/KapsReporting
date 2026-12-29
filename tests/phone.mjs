@@ -23,8 +23,20 @@ const start = async (p) => { await p.goto(url); await p.waitForSelector('.story'
 const walk = (name, width, height) => visit(name, { viewport: { width, height }, hasTouch: true }, async (p) => {
   await start(p)
   const total = (await p.locator('.story').count()) - 1
+  check(`${name} opens on the headlines`, (await text(p, '.count')) === `${total} stories` && await p.locator('.headlines li').count() === total)
+  check(`${name} headlines are not too wide`, await p.evaluate(() => { const x = document.querySelector('.feed'); return x.scrollWidth <= x.clientWidth }))
+  await p.screenshot({ path: `test-results/${name}-headlines.png` })
+  await p.locator('.headlines button').nth(3).click()
+  await p.waitForTimeout(250)
+  check(`${name} headline jumps to its story`, (await text(p, '.count')) === `4/${total}`, await text(p, '.count'))
+  await p.getByRole('button', { name: 'Headlines', exact: true }).click()
+  await p.waitForTimeout(900)
+  check(`${name} goes back to the headlines`, (await text(p, '.count')) === `${total} stories`, await text(p, '.count'))
+  await p.locator('.feed').focus()
+  await p.keyboard.press('ArrowDown')
+  await p.waitForTimeout(700)
   for (let i = 0; i < total; i++) {
-    check(`${name} counter ${i}`, (await text(p, '.bar span:last-child')) === `${i + 1}/${total}`, await text(p, '.bar span:last-child'))
+    check(`${name} counter ${i}`, (await text(p, '.count')) === `${i + 1}/${total}`, await text(p, '.count'))
     const fit = await p.evaluate((n) => { const s = document.querySelectorAll('.story')[n]; return [s.offsetHeight - s.parentElement.clientHeight, s.scrollWidth - s.clientWidth] }, i)
     check(`${name} story ${i} fits the screen`, fit[0] <= 0 && fit[1] <= 0, String(fit))
     await p.waitForTimeout(1750)
@@ -41,7 +53,7 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
     await p.keyboard.press('ArrowDown')
     await p.waitForTimeout(700)
   }
-  check(`${name} ends`, (await text(p, '.bar span:last-child')) === 'done')
+  check(`${name} ends`, (await text(p, '.count')) === 'done')
   check(`${name} logos load`, await p.evaluate(() => [...document.images].every((x) => x.naturalWidth > 0)))
 })
 

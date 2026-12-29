@@ -10,9 +10,11 @@
         "1password",
         "github"
       ],
-      "headline": "One fake job interview got through seven layers",
+      "headline": "1Password confirms breach that began with a fake job interview",
       "summary": "An attacker reached a 1Password production service and downloaded account records for some US users.",
-      "affects": "Directly, only if 1Password contacted you. But your release process may have the same gaps.",
+      "affected": "Account records of some US users",
+      "when": "14 to 19 Nov 2026",
+      "affectsYou": "Directly, only if 1Password contacted you. But your release process may have the same gaps.",
       "action": "Require a review before any code can be tagged and released.",
       "trust": "Confirmed in 1Password’s own report, 17 December",
       "figure": {
@@ -168,9 +170,11 @@
         "npm",
         "nodejs"
       ],
-      "headline": "npm install could have stolen your keys",
+      "headline": "Malicious versions of keyv and 10 more packages hit npm",
       "summary": "On 4 August, malicious versions of keyv and related packages were published to npm.",
-      "affects": "Yes, if one was ever installed on your laptop or build server. They often arrive through other packages.",
+      "affected": "Anyone who installed a bad version",
+      "when": "4 Aug 2026",
+      "affectsYou": "Yes, if one was ever installed on your laptop or build server. They often arrive through other packages.",
       "action": "Check your project. If you find a bad version, treat that machine as compromised.",
       "trust": "Confirmed by Snyk, Datadog and Singapore’s cyber agency",
       "figure": {
@@ -359,9 +363,11 @@
         "azure",
         "indigo"
       ],
-      "headline": "A security scan broke Azure and grounded flights",
+      "headline": "Azure outage hits IndiGo, at least 280 flights cancelled",
       "summary": "Microsoft’s own security scan knocked storage servers offline across 57 regions. IndiGo cancelled at least 280 flights.",
-      "affects": "Only if you, or a service you rely on, use Azure Storage.",
+      "affected": "Azure Storage in 57 regions",
+      "when": "13 to 14 Dec 2026",
+      "affectsYou": "Only if you, or a service you rely on, use Azure Storage.",
       "action": "Find your hidden dependencies, and decide how you’d work without them.",
       "trust": "Cause confirmed by Microsoft. Flight count from news reports.",
       "figure": {
@@ -495,9 +501,11 @@
       "icons": [
         "python"
       ],
-      "headline": "Python can now run without its big lock",
+      "headline": "Python can now run without its big lock, the GIL",
       "summary": "A Python build without the GIL is officially supported. It’s optional, and the normal build still has the lock.",
-      "affects": "Not unless you install the free-threaded build.",
+      "affected": "Programs that use many threads",
+      "when": "Since Python 3.14, Oct 2025",
+      "affectsYou": "Not unless you install the free-threaded build.",
       "action": "Nothing yet. For CPU-heavy threads, test it on a side project.",
       "trust": "Confirmed in Python’s own documentation",
       "figure": {
@@ -638,9 +646,11 @@
       "icons": [
         "ai"
       ],
-      "headline": "GPT-6.3 Astra is out. Two old settings are gone.",
+      "headline": "OpenAI releases GPT-6.3 Astra and drops two settings",
       "summary": "OpenAI released GPT-6.3 Astra at the same price as 6.2: $8 in and $40 out per million tokens.",
-      "affects": "Only if your app calls OpenAI’s API.",
+      "affected": "Apps that use OpenAI’s API",
+      "when": "Around 11 Dec 2026",
+      "affectsYou": "Only if your app calls OpenAI’s API.",
       "action": "Change the model name, fix two settings, and run your own tests.",
       "trust": "Confirmed in OpenAI’s documentation",
       "figure": {

@@ -6,7 +6,8 @@ Agreed with the user on 29 December 2026. Working name: "Developer news".
 Developers want to know what happened in tech in the last 24 hours without reading ten sites. Anyone can bring the news; how it is brought is the product.
 
 ## What it is
-- A phone-first feed. One story fills the screen, swipe for the next.
+- It opens on today's headlines: what happened, what was affected, and when. Tap one to jump to it.
+- A phone-first feed follows. One story fills the screen, swipe for the next.
 - Every story answers three questions: what happened, does it affect me, what should I do.
 - "Read the breakdown" opens one page: a diagram, what happened at each layer, checks for your own setup, a timeline, what is still unclear, and sources.
 - It ends. After the last story: "That's everything for today."
