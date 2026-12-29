@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { Edition } from './content/schema.ts'
+import type { Edition, Written } from './content/schema.ts'
 import type { Live } from './content/live.ts'
 import { find, toPosts, type Post } from './post.ts'
 import { useSaved } from './saved.ts'
 import { Article } from './Article.tsx'
 import { Feed, goTo } from './Feed.tsx'
 
-type Raw = { editions: Edition[]; live?: Live }
+type Raw = { editions: Edition[]; live?: Live; written?: Written[] }
 declare global { interface Window { __NEWS__?: Raw } }
 
 type News = { posts: Post[]; updated?: string }
@@ -19,19 +19,20 @@ async function get(file: string) {
   return r.json()
 }
 const editions = (days: string[]) => Promise.all(days.map((d) => get(`${d}.json`) as Promise<Edition>))
+const breakdowns = (): Promise<Written[]> => get('written.json').then((w) => w.items, () => [])
 async function load(): Promise<News> {
-  if (window.__NEWS__) return { posts: toPosts(window.__NEWS__.editions, window.__NEWS__.live?.items ?? []), updated: window.__NEWS__.live?.updated }
+  if (window.__NEWS__) return { posts: toPosts(window.__NEWS__.editions, window.__NEWS__.live?.items ?? [], window.__NEWS__.written), updated: window.__NEWS__.live?.updated }
   const { days } = await get('index.json') as { days: string[] }
   // The written stories still work if the automatic part can't be read.
-  const [written, live] = await Promise.all([editions(days.filter((d, n) => n === 0 || Date.now() - Date.parse(d) < WEEK)), get('live.json').catch(() => undefined) as Promise<Live | undefined>])
-  return { posts: toPosts(written, live?.items ?? []), updated: live?.updated }
+  const [byHand, live, written] = await Promise.all([editions(days.filter((d, n) => n === 0 || Date.now() - Date.parse(d) < WEEK)), get('live.json').catch(() => undefined) as Promise<Live | undefined>, breakdowns()])
+  return { posts: toPosts(byHand, live?.items ?? [], written), updated: live?.updated }
 }
 /** Shared links outlive the feed, so older stories are kept in files of their own. */
 async function loadOlder(): Promise<Post[]> {
   if (window.__NEWS__) return []
   const { days } = await get('index.json') as { days: string[] }
-  const [written, older] = await Promise.all([editions(days), get('older.json').catch(() => undefined) as Promise<Live | undefined>])
-  return toPosts(written, older?.items ?? [])
+  const [byHand, older, written] = await Promise.all([editions(days), get('older.json').catch(() => undefined) as Promise<Live | undefined>, breakdowns()])
+  return toPosts(byHand, older?.items ?? [], written)
 }
 
 const today = () => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()).replace(',', '')

@@ -56,6 +56,11 @@ h2 { font-size: 26px; line-height: 1.24; }
 .facts div { display: grid; grid-template-columns: 84px 1fr; }
 .facts dt { color: var(--dim); } .facts dd { margin: 0; }
 
+.search { position: relative; margin-top: 16px; }
+.search svg { position: absolute; left: 14px; top: 15px; color: var(--dim); pointer-events: none; }
+.search input { width: 100%; height: 48px; padding: 0 14px 0 42px; border: 1px solid var(--line); border-radius: 7px; background: var(--fill); color: var(--ink); font: 400 16px/1.3 var(--sans); }
+.search input::placeholder { color: var(--dim); opacity: 1; }
+.search input:focus-visible { outline-offset: 0; }
 .picks { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 14px calc(-1 * var(--side)) 4px; padding: 0 var(--side); }
 .picks::-webkit-scrollbar { display: none; }
 .headlines .picks button { flex: none; width: auto; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; color: var(--dim); }

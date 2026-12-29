@@ -34,7 +34,7 @@ export const figure = z.discriminatedUnion('type', [
 
 export const story = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{2,60}$/).refine((id) => id !== 'today', '"today" is the address of the feed'),
-  kind: z.enum(['Breach', 'Vulnerability', 'Outage', 'Language update', 'AI launch', 'Tool update', 'Privacy']),
+  kind: z.enum(['Breach', 'Vulnerability', 'Outage', 'Language update', 'AI launch', 'Tool update', 'Privacy', 'Release', 'Research', 'Policy', 'News']),
   urgency: z.enum(['act-now', 'plan', 'know']),
   icons: z.array(icon).min(1).max(3),
   /** Says what happened and names who or what it happened to. */
@@ -69,6 +69,10 @@ export const edition = z.object({
     .refine((s) => new Set(s.map((x) => x.id)).size === s.length, 'story ids must be different'),
 })
 
+/** What the automatic writer decided about a report: a full story, or a reason there is none. */
+export const written = z.object({ items: z.array(z.object({ id: z.string().min(1), at: z.iso.datetime(), story: story.optional(), skip: z.boolean().optional(), tries: z.number().int().optional() })) })
+
+export type Written = z.infer<typeof written>['items'][number]
 export type Figure = z.infer<typeof figure>
 export type Story = z.infer<typeof story>
 export type Edition = z.infer<typeof edition>

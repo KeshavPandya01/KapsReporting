@@ -1,15 +1,16 @@
-# Rebuilds the live feed and puts the site online. No secrets needed.
+# Every 2 hours: collects the news, writes missing breakdowns, and puts the site online.
+# Breakdowns need one secret, CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY). Without it, everything else still works.
 name: Live feed
 on:
   push: { branches: [main] }
-  schedule: [{ cron: '7,37 * * * *' }]
+  schedule: [{ cron: '7 */2 * * *' }]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: live, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -21,6 +22,14 @@ jobs:
         env:
           PREVIOUS_LIVE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/content/live.json
           GITHUB_TOKEN: ${{ github.token }}
+      - name: Install Claude Code
+        run: npm install --global --prefix "$RUNNER_TEMP/claude" @anthropic-ai/claude-code@2.1.347
+      - name: Write missing breakdowns
+        run: PATH="$RUNNER_TEMP/claude/bin:$PATH" npm run write
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PREVIOUS_LIVE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/content/live.json
       - run: npm run build
         env:
           SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/

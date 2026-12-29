@@ -1,7 +1,7 @@
 // Keeps the last edition readable offline.
 // Pages and news: network first, so readers never see old news while online.
 // Built files: cache first, because their names change whenever their contents do.
-const CACHE = 'dev-news-v3'
+const CACHE = 'dev-news-v4'
 const at = (path) => new URL(path, self.registration.scope).href // the app may live in a subfolder
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -17,7 +17,7 @@ self.addEventListener('activate', (event) => {
     const index = await fetch(at('content/index.json'))
     const { days } = await index.clone().json()
     await cache.put(at('content/index.json'), index)
-    await Promise.allSettled([...files, ...days.slice(0, 7).map((d) => `content/${d}.json`), 'content/live.json'].map((f) => cache.add(at(f))))
+    await Promise.allSettled([...files, ...days.slice(0, 7).map((d) => `content/${d}.json`), 'content/live.json', 'content/written.json'].map((f) => cache.add(at(f))))
   })())
 })
 

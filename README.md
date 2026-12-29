@@ -9,13 +9,16 @@ npm test             # unit tests
 npm run build        # checks the content and types, then builds to dist/
 npm run test:phone   # uses the built app like a phone would (needs Microsoft Edge)
 npm run live         # rebuilds the automatic part of the feed, the last 7 days
+npm run write        # writes missing breakdowns with Claude, and checks them
 npm run collect      # saves the last 24 hours of leads to inbox/
 npm run one-file     # packs the app into one HTML file for a quick preview
 ```
 
 Every story has the same card and the same breakdown page (`src/post.ts`), newest first. Some are written and checked by hand. The rest are put together automatically by `scripts/live.ts` from the sources in `scripts/lib/sources.ts` with no rewriting, from what the source publishes (`scripts/lib/explain.ts`): the attack route from the official severity score, affected versions, outage updates, or the page's own short description.
 
-`.github/workflows/live.yml` rebuilds the live part about every 30 minutes and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". It needs no keys. GitHub pauses scheduled jobs after 60 days without a commit.
+`.github/workflows/live.yml` runs every 2 hours: it collects the news, writes up to 15 missing breakdowns, and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". Breakdowns need one repository secret, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`. Without it the site still updates, with short news stories.
+
+The writer (`scripts/write.ts`) gives Claude the article and no tools, so an article can't make it do anything. A second pass compares every breakdown with its article. Unsupported claims are corrected once, and if any remain the story stays short. GitHub pauses scheduled jobs after 60 days without a commit.
 
 People can save stories (kept on their own device) and share them. Each story gets a small page in `dist/s/`, so chat apps show its headline. Shared links work for 60 days.
 

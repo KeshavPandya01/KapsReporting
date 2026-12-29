@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useDeferredValue, useState } from 'react'
+import { Search } from 'lucide-react'
 import { whenOf, type Post } from './post.ts'
 import { ago } from './ago.ts'
 import { useSaved } from './saved.ts'
+import { search } from './search.ts'
 import { Icon } from './icons/Icon.tsx'
 
 const PICKS: { name: string; has: (p: Post) => boolean }[] = [
@@ -19,16 +21,30 @@ export function Headlines({ posts, updated, onOpen }: { posts: Post[]; updated?:
   const [name, setName] = useState('All')
   const [shown, setShown] = useState(STEP)
   const saved = useSaved()
-  const found = name === 'Saved' ? saved : pick(name, posts)
+  const [typed, setTyped] = useState('')
+  const [today, setToday] = useState(false)
+  const query = useDeferredValue(typed.trim())
+  const fresh = (list: Post[]) => list.filter((p) => Date.now() - Date.parse(p.at) < 86_400_000)
+  const matches = search(name === 'Saved' ? saved : pick(name, posts), query)
+  const found = today ? fresh(matches) : matches
+  const again = () => setShown(STEP)
   return (
     <section className="headlines">
       <h1>Headlines</h1>
       <p className="dim">{posts.length} stories from the last 7 days{updated && `, updated ${ago(updated)}`}.</p>
+      <div className="search">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" value={typed} onChange={(e) => { setTyped(e.target.value); again() }} placeholder="Search the news" aria-label="Search the news" enterKeyHint="search" autoComplete="off"
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }} />
+      </div>
       <div className="picks" role="group" aria-label="Show">
+        <button aria-pressed={today} onClick={() => { setToday(!today); again() }}>24 hours</button>
         {[...PICKS.filter((p) => posts.some(p.has)).map((p) => p.name), 'Saved'].map((n) => (
-          <button key={n} aria-pressed={n === name} onClick={() => { setName(n); setShown(STEP) }}>{n}{n === 'Saved' && saved.length > 0 && ` ${saved.length}`}</button>
+          <button key={n} aria-pressed={n === name} onClick={() => { setName(n); again() }}>{n}{n === 'Saved' && saved.length > 0 && ` ${saved.length}`}</button>
         ))}
       </div>
+      {(query || today) && <p className="dim" role="status">{found.length === 1 ? '1 story' : `${found.length || 'No'} stories`}{query && ` about “${query}”`}{today && ' in the last 24 hours'}.</p>}
+      {today && !found.length && matches.length > 0 && <button className="show" onClick={() => setToday(false)}>See {matches.length} from the last 7 days</button>}
       {name === 'Saved' && !saved.length && <p className="empty">Nothing saved yet. Tap Save on a story to keep it here. Saved stories stay on this device.</p>}
       <ol>
         {found.slice(0, shown).map((p) => (

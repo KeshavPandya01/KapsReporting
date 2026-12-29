@@ -13,6 +13,6 @@ let html = read('index.html')
 let code = ''
 html = html.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/, (_, f) => { code = read(f); return '' })
   .replace('</title>', () => '</title>\n    <meta name="claude:search" content="A phone-first daily tech news feed for developers, in a dark theme with code-style type and technology logos. It opens on the headlines, saying what happened, what was affected and when. Every story has the same card, diagram and breakdown, and can be saved for later or shared with a link.">')
-  .replace('</body>', () => `<script>window.__NEWS__={editions:[${days.slice(0, 7).map((d) => safe(read(`content/${d}.json`))).join(',')}],live:${safe(read('content/live.json'))}}</script><script type="module">${safe(code)}</script></body>`)
+  .replace('</body>', () => `<script>window.__NEWS__={editions:[${days.slice(0, 7).map((d) => safe(read(`content/${d}.json`))).join(',')}],live:${safe(read('content/live.json'))},written:${safe(JSON.stringify(JSON.parse(read('content/written.json')).items))}}</script><script type="module">${safe(code)}</script></body>`)
 writeFileSync(new URL('one-file.html', dist), html)
 console.log(`dist-preview/one-file.html, ${Math.round(html.length / 1024)} KB`)

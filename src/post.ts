@@ -1,4 +1,4 @@
-import type { Edition, Figure, Story } from './content/schema.ts'
+import type { Edition, Figure, Story, Written } from './content/schema.ts'
 import type { Detail, LiveItem } from './content/live.ts'
 import { ago, date } from './ago.ts'
 import { key } from './key.ts'
@@ -36,8 +36,8 @@ export const whenOf = (p: Post) => p.when ?? (p.dayOnly ? date(p.at) : `${date(p
 
 export function fromStory(s: Story, day: string): Post {
   const { steps, ...rest } = s
-  const events = ['Breach', 'Outage', 'Vulnerability', 'Privacy']
-  return { ...rest, also: [], at: s.at ?? `${day}T00:00:00.000Z`, how: { title: events.includes(s.kind) ? 'How it happened' : 'What changes', steps } }
+  const events = ['Breach', 'Outage', 'Vulnerability', 'Privacy', 'News']
+  return { ...rest, also: [], at: s.at ?? `${day}T00:00:00.000Z`, how: { title: events.includes(s.kind) ? 'How it happened' : s.kind === 'Research' ? 'How it works' : 'What changes', steps } }
 }
 
 const NAMES: Partial<Record<Story['icons'][number], string>> = {
@@ -136,14 +136,15 @@ function reports(list: Report[], official: boolean): Figure {
 const LOOSE = new Set(['News', 'Developer talk'])
 
 /** One feed, newest first. Several reports about one event become one story with several sources. */
-export function toPosts(editions: Edition[], live: LiveItem[]): Post[] {
+export function toPosts(editions: Edition[], live: LiveItem[], written: Written[] = []): Post[] {
+  const done = new Map(written.map((w) => [w.id, w]))
   const posts = editions.flatMap((e) => e.stories.map((s) => fromStory(s, e.date)))
   const by = new Map<string, Report[]>()
   for (const i of live) {
-    const p = fromLive(i)
-    if (!p) continue
+    const p = fromLive(i), w = p && done.get(p.id)
+    if (!p || w?.skip) continue
     const home = posts.find((x) => x.sources.some((s) => s.url === i.url) || (LOOSE.has(p.kind) && (LOOSE.has(x.kind) || x.when) && alike(x.headline, p.headline)))
-    if (!home) { posts.push(p); by.set(p.id, [{ label: (p.figure as { items: { label: string }[] }).items?.[0]?.label ?? p.kind, at: p.at }]); continue }
+    if (!home) { posts.push(w?.story ? { ...fromStory(w.story, i.at.slice(0, 10)), at: i.at } : p); by.set(p.id, [{ label: (p.figure as { items: { label: string }[] }).items?.[0]?.label ?? p.kind, at: p.at }]); continue }
     home.also.push(p.id, ...p.also)
     home.sources = [...home.sources, ...p.sources.filter((s) => !home.sources.some((h) => h.url === s.url))].slice(0, 8)
     if (LOOSE.has(home.kind) && LOOSE.has(p.kind)) {
