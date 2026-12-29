@@ -22,11 +22,28 @@ const start = async (p) => { await p.goto(url); await p.waitForSelector('.story'
 
 const walk = (name, width, height) => visit(name, { viewport: { width, height }, hasTouch: true }, async (p) => {
   await start(p)
-  const total = await p.locator('.headlines li').count()
+  const total = await p.locator('.headlines ol').first().locator('li').count()
   check(`${name} opens on the headlines`, total === 5 && (await text(p, '.count')) === `Top ${total}`)
   check(`${name} headlines are not too wide`, await p.evaluate(() => { const x = document.querySelector('.feed'); return x.scrollWidth <= x.clientWidth }))
   await p.screenshot({ path: `test-results/${name}-headlines.png` })
-  await p.locator('.headlines li button').nth(3).click()
+  check(`${name} lists the latest`, await p.locator('.rows li').count() === 10)
+  await p.getByRole('button', { name: /^Show \d+ more/ }).click()
+  check(`${name} shows more`, await p.locator('.rows li').count() === 20)
+  await p.getByRole('button', { name: 'Security', exact: true }).click()
+  await p.locator('.picks').scrollIntoViewIfNeeded()
+  await p.evaluate(() => document.querySelector('.picks').scrollIntoView({ block: 'start' }))
+  await p.waitForTimeout(200)
+  await p.screenshot({ path: `test-results/${name}-latest.png` })
+  await p.locator('.rows button').first().click()
+  await p.waitForTimeout(450)
+  check(`${name} live breakdown opens`, await p.locator('.page.open article h1').count() === 1)
+  await p.screenshot({ path: `test-results/${name}-live-page.png`, fullPage: false })
+  await p.goBack()
+  await p.waitForTimeout(450)
+  check(`${name} live breakdown closes`, await p.locator('.page.open').count() === 0)
+  await p.evaluate(() => document.querySelector('.feed').scrollTo(0, 0))
+  await p.waitForTimeout(200)
+  await p.locator('.headlines ol').first().locator('button').nth(3).click()
   await p.waitForTimeout(250)
   check(`${name} headline jumps to its story`, (await text(p, '.count')) === `4/${total}`, await text(p, '.count'))
   await p.getByRole('button', { name: 'Headlines', exact: true }).click()
@@ -47,7 +64,7 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
     check(`${name} breakdown ${i} is not too wide`, await p.evaluate(() => { const x = document.querySelector('.page'); return x.scrollWidth <= x.clientWidth }))
     if (i === 1) await p.locator('table').scrollIntoViewIfNeeded()
     if (i < 2) await p.screenshot({ path: `test-results/${name}-page-${i}.png` })
-    if (i % 2) await p.goBack(); else await p.getByText('Back to today').click()
+    if (i % 2) await p.goBack(); else await p.getByRole('button', { name: 'Back', exact: true }).click()
     await p.waitForTimeout(450)
     check(`${name} breakdown ${i} closes`, await p.evaluate(() => getComputedStyle(document.querySelector('.page')).visibility === 'hidden' && document.activeElement?.className === 'more'))
     await p.keyboard.press('ArrowDown')
@@ -88,7 +105,7 @@ try {
       await p.goto(`${url}#openssh-10-7`)
       await p.waitForSelector('.page.open')
       check('direct link', (await text(p, 'article h1')).includes('OpenSSH'))
-      await p.getByText('Back to today').click()
+      await p.getByRole('button', { name: 'Back', exact: true }).click()
       await p.waitForTimeout(450)
       check('direct link closes', await p.locator('.page.open').count() === 0)
     }),
@@ -96,6 +113,21 @@ try {
       await p.route('**/live.json', (r) => r.abort())
       await start(p)
       check('works without the live part', await p.locator('.headlines li').count() === 5 && await p.locator('.live').count() === 0)
+    }),
+    visit('every page', { viewport: { width: 360, height: 640 }, serviceWorkers: 'block' }, async (p) => {
+      await start(p)
+      const ids = await p.evaluate(async () => (await (await fetch('content/live.json')).json()).items.map((i) => i.id))
+      const wide = await p.evaluate(async (list) => {
+        const bad = [], page = document.querySelector('.page')
+        for (const id of list) {
+          location.hash = encodeURIComponent(id)
+          await new Promise((r) => setTimeout(r, 25))
+          if (!page.classList.contains('open')) continue // already covered by a written story
+          if (page.scrollWidth > page.clientWidth || page.querySelectorAll('article a').length === 0) bad.push(id)
+        }
+        return bad
+      }, ids)
+      check('every live breakdown fits and has a source', wide.length === 0, wide.join(' '))
     }),
     visit('calm', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, async (p) => {
       await start(p)

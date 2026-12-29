@@ -1,13 +1,15 @@
-import type { LiveItem } from '../../src/content/live.ts'
+import type { Detail, LiveItem } from '../../src/content/live.ts'
 import type { IconId } from '../../src/icons/ids.ts'
 import { iso, plain, type Item } from './feeds.ts'
+import { command, prose, route, updates } from './explain.ts'
 
+const day = (d: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d))
 const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : s)
 
 /** First match wins, so the more specific names come first. */
 const ICONS: [RegExp, IconId][] = [
   [/\bclaude\b/i, 'claude'], [/anthropic/i, 'anthropic'], [/gemini/i, 'gemini'], [/ansible/i, 'ansible'], [/citrix|xenmobile|netscaler/i, 'citrix'],
-  [/sonicwall/i, 'sonicwall'], [/red ?hat/i, 'redhat'], [/hugging ?face/i, 'huggingface'], [/mistral/i, 'mistral'], [/deepseek/i, 'deepseek'], [/nvidia|cuda/i, 'nvidia'],
+  [/sonicwall/i, 'shield'], [/red ?hat/i, 'redhat'], [/hugging ?face/i, 'huggingface'], [/mistral/i, 'mistral'], [/deepseek/i, 'deepseek'], [/nvidia|cuda/i, 'nvidia'],
   [/next\.?js/i, 'nextjs'], [/node\.?js/i, 'nodejs'], [/\breact\b/i, 'react'], [/typescript/i, 'typescript'], [/kubernetes|\bk8s\b/i, 'kubernetes'], [/docker/i, 'docker'],
   [/postgres/i, 'postgresql'], [/mysql/i, 'mysql'], [/mongodb/i, 'mongodb'], [/redis/i, 'redis'], [/pypi/i, 'pypi'], [/python/i, 'python'], [/\bnpm\b/i, 'npm'], [/\brust\b/i, 'rust'],
   [/\bgolang\b|\bgo \d/i, 'go'], [/gitlab/i, 'gitlab'], [/github/i, 'github'], [/cloudflare/i, 'cloudflare'], [/vercel/i, 'vercel'], [/okta/i, 'okta'], [/1password/i, '1password'],
@@ -25,18 +27,32 @@ export const isTech = (title: string) => TECH.test(title)
 /** Planned work at one data centre, such as "DFW (Dallas) on 2026-12-30". */
 const ROUTINE = /^[A-Z]{3} \(.+\) on \d{4}-|scheduled maintenance|^maintenance\b/i
 
-export function fromFeed(i: Item): LiveItem | undefined {
+export function fromFeed(i: Item, product?: string): LiveItem | undefined {
   const status = / status$/.test(i.source)
   const hn = i.source === 'Hacker News'
+  const title = product && !i.title.toLowerCase().includes(product.toLowerCase()) ? `${product} ${i.title.replace(/^v(?=\d)/, '')}` : i.title
   if (!i.title || (status && ROUTINE.test(i.title)) || (hn && !isTech(i.title))) return
   const by = hn ? 'code' : iconFor(i.source, status ? 'cloud' : 'code')
   const item: LiveItem = {
     id: i.url, kind: hn ? 'Discussion' : status ? 'Outage' : i.official ? 'Announcement' : 'News',
-    icon: status ? by : iconFor(i.title, by), title: cut(i.title, 160), source: i.source, official: i.official, url: i.url, at: i.published,
+    icon: status ? by : iconFor(title, by), title: cut(title, 160), source: i.source, official: i.official, url: i.url, at: i.published,
   }
   // Short extracts only from a maker's own feed. News sites get a headline and a link.
-  if (i.official && i.summary) item.text = cut(i.summary, 240)
-  if (hn) item.text = `${i.summary.split(' points')[0]} points on Hacker News.`
+  if (i.official && i.summary) item.text = cut(i.summary.replace(/^What['’]s changed\s*/i, ''), 240)
+  if (status) {
+    const seen = updates(i.html ?? '')
+    if (seen.length) {
+      const last = seen.at(-1)!
+      item.text = cut(last.text, 240)
+      item.detail = { updates: seen, credit: `Written by ${i.source.replace(/ status$/, '')} while it happened.` }
+      if (/investigating|identified|monitoring|update|verifying/i.test(last.state) && !/resolved|operating normally/i.test(last.text)) item.ongoing = true
+    }
+  }
+  if (hn) {
+    item.text = `${i.summary.split(' points')[0]} points on Hacker News.`
+    const talk = i.summary.match(/https:\/\/news\.ycombinator\.com\/item\?id=\d+/)?.[0]
+    if (talk && talk !== i.url) item.detail = { links: [{ title: 'Discussion on Hacker News', url: talk }] }
+  }
   return item
 }
 
@@ -47,6 +63,17 @@ export function fromKev(body: string): LiveItem[] {
     title: cut(`Attackers are using a flaw in ${v.vendorProject === v.product ? v.product : `${v.vendorProject} ${v.product}`}`, 160),
     source: 'CISA', url: `https://nvd.nist.gov/vuln/detail/${v.cveID}`, at: iso(`${v.dateAdded}T00:00:00Z`),
     text: cut(plain(v.shortDescription ?? '', 600), 240), affected: cut(`${v.product}, ${v.cveID}`, 90),
+    detail: {
+      text: prose(v.shortDescription ?? ''), credit: 'From the US cyber security agency, CISA.',
+      todo: [
+        'Install the maker’s update, or follow its instructions to reduce the risk.',
+        ...(v.dueDate ? [`US government offices must do this by ${day(v.dueDate)}. It’s a good deadline for everyone else too.`] : []),
+        ...(v.forensicTriage === 'Yes' ? ['Look for signs of a break-in as well. CISA asks for this check on this flaw.'] : []),
+        ...(v.knownRansomwareCampaignUse === 'Known' ? ['Ransomware groups are known to use it.'] : []),
+      ],
+      links: [...(v.notes ?? '').matchAll(/https:\/\/[^\s;]+/g)].map((m) => m[0]).filter((u) => !/cisa\.gov|nvd\.nist/.test(u)).slice(0, 3)
+        .map((url) => ({ title: `Maker’s notice, ${new URL(url).hostname}`, url })),
+    },
   }))
 }
 
@@ -59,7 +86,31 @@ export const newer = (a: string, b: string) => {
 
 type Advisory = {
   ghsa_id: string; summary: string; severity: string; type: string; html_url: string; published_at: string; withdrawn_at: string | null
-  cvss?: { score: number | null }; vulnerabilities: { package: { ecosystem: string; name: string }; first_patched_version: string | null }[]
+  description?: string; cve_id?: string | null; references?: string[]; cwes?: { name: string }[]
+  cvss?: { score: number | null }; cvss_severities?: { cvss_v3?: { vector_string: string | null; score: number }; cvss_v4?: { vector_string: string | null; score: number } }
+  vulnerabilities: { package: { ecosystem: string; name: string }; vulnerable_version_range?: string; first_patched_version: string | null }[]
+}
+
+const scoreOf = (a: Advisory) => a.cvss?.score || a.cvss_severities?.cvss_v3?.score || a.cvss_severities?.cvss_v4?.score || 0
+
+function explain(list: Advisory[], lead: Advisory): Detail {
+  const v3 = lead.cvss_severities?.cvss_v3?.vector_string, v4 = lead.cvss_severities?.cvss_v4?.vector_string
+  const rows = new Map<string, { name: string; affected: string; fixed: string }>()
+  for (const a of list) for (const v of a.vulnerabilities) {
+    const row = { name: v.package.name, affected: v.vulnerable_version_range || 'not stated', fixed: v.first_patched_version ?? 'none listed' }
+    rows.set(Object.values(row).join('|'), row)
+  }
+  const { ecosystem, name } = lead.vulnerabilities[0]!.package
+  const commit = lead.references?.find((u) => /^https:\/\/github\.com\/.+\/commit\//.test(u))
+  const text = prose(lead.description ?? ''), steps = route(v4 ?? v3 ?? ''), cmd = command(ecosystem, name)
+  const kinds = [...new Set(list.flatMap((a) => a.cwes?.map((c) => c.name) ?? []))].slice(0, 4)
+  return {
+    ...(text && { text, credit: 'From GitHub’s advisory, shared under CC BY 4.0, shortened.' }),
+    ...(steps && { route: steps }), ...(scoreOf(lead) && { score: scoreOf(lead) }), ...(kinds.length && { weakness: kinds }), ...(cmd && { check: cmd }),
+    ...(list.length > 1 && { flaws: list.slice(0, 12).map((a) => ({ title: cut(a.summary.trim(), 120), url: a.html_url })) }),
+    versions: [...rows.values()].slice(0, 8),
+    links: [...(lead.cve_id ? [{ title: lead.cve_id, url: `https://nvd.nist.gov/vuln/detail/${lead.cve_id}` }] : []), ...(commit ? [{ title: 'The code change that fixes it', url: commit }] : [])],
+  }
 }
 
 /** One card per package per day, however many flaws were published for it. */
@@ -75,7 +126,7 @@ export function fromAdvisories(all: Advisory[], downloads: (pkg: string) => numb
   }
   return [...groups].map(([id, list]) => {
     const { ecosystem, name } = list[0]!.vulnerabilities[0]!.package
-    const lead = list.find((a) => a.severity === 'critical') ?? list[0]!
+    const lead = list.reduce((m, a) => (scoreOf(a) > scoreOf(m) || (a.severity === 'critical' && m.severity !== 'critical') ? a : m))
     const fixes = list.map((a) => a.vulnerabilities.find((v) => v.package.name === name)?.first_patched_version)
     const best = fixes.reduce<string | undefined>((m, f) => (f && (!m || newer(f, m)) ? f : m), undefined)
     return {
@@ -84,7 +135,7 @@ export function fromAdvisories(all: Advisory[], downloads: (pkg: string) => numb
       ...(list.length > 1 && { text: cut(`Including: ${lead.summary.trim()}`, 240) }),
       url: lead.html_url, at: iso(list.map((a) => a.published_at).sort().at(-1)), affected: cut(`${name} (${ecosystem})`, 90),
       fixed: best && fixes.every(Boolean) ? cut(`${best} or newer`, 60) : best ? `Some fixed in ${cut(best, 40)}` : 'No fix listed yet',
-      ...(lead.severity === 'critical' && { urgent: true }),
+      ...(lead.severity === 'critical' && { urgent: true }), detail: explain(list, lead),
     } satisfies LiveItem
   })
 }
@@ -105,6 +156,11 @@ export function fromMalware(all: Advisory[]): LiveItem[] {
       text: cut(`${names.slice(0, 6).join(', ')}${names.length > 6 ? ` and ${names.length - 6} more` : ''}.`, 240),
       url: names.length > 1 ? `https://github.com/advisories?query=type%3Amalware+ecosystem%3A${encodeURIComponent(e)}` : list[0]!.html_url,
       at: iso(list.map((a) => a.published_at).sort().at(-1)),
+      detail: {
+        text: 'These packages were published to do harm, not broken by accident. They usually copy the name of a popular package, or run code during installation to steal passwords and tokens.',
+        flaws: list.slice(0, 12).map((a) => ({ title: a.vulnerabilities[0]!.package.name, url: a.html_url })),
+        todo: ['Search your lock file for these names.', 'If one was installed, treat every password and token on that machine as stolen, and replace them.', 'Check the spelling and the publisher before you install something new.'],
+      },
     } satisfies LiveItem
   })
 }

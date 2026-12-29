@@ -3,6 +3,7 @@ import type { Edition, Story } from './content/schema.ts'
 import type { Live, LiveItem } from './content/live.ts'
 import { Article } from './Article.tsx'
 import { Feed, goTo } from './Feed.tsx'
+import { LiveArticle } from './LiveArticle.tsx'
 
 declare global { interface Window { __EDITION__?: Edition; __LIVE__?: Live } }
 
@@ -26,7 +27,7 @@ const day = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
     .format(new Date(`${iso}T00:00:00Z`)).replace(',', '')
 
-const inHash = () => decodeURIComponent(location.hash.slice(1))
+const inHash = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } }
 
 export function App() {
   const [news, setNews] = useState<News>()
@@ -34,7 +35,7 @@ export function App() {
   const [failed, setFailed] = useState(false)
   const [seen, setSeen] = useState(0)
   const [openId, setOpenId] = useState(inHash)
-  const [shown, setShown] = useState<Story>() // stays while the page slides away
+  const [shown, setShown] = useState<Story | LiveItem>() // stays while the page slides away
   const page = useRef<HTMLDivElement>(null)
   const feed = useRef<HTMLElement>(null)
   const cameFromFeed = useRef(false)
@@ -67,18 +68,21 @@ export function App() {
     return () => removeEventListener('hashchange', read)
   }, [])
 
-  const story = edition?.stories.find((s) => s.id === openId)
+  const story: Story | LiveItem | undefined = edition?.stories.find((s) => s.id === openId) ?? news?.live.find((i) => i.id === openId)
   if (story && story !== shown) setShown(story)
-  const wasOpen = useRef<string>(undefined)
+  const opener = useRef<Element | null>(null)
   useEffect(() => {
     if (story) {
       page.current!.scrollTop = 0
       page.current!.focus({ preventScroll: true })
-    } else if (wasOpen.current) document.getElementById(`open-${wasOpen.current}`)?.focus({ preventScroll: true })
-    wasOpen.current = story?.id
+    } else if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true })
   }, [story])
 
-  const open = useCallback((id: string) => { cameFromFeed.current = true; location.hash = id }, [])
+  const open = useCallback((id: string) => { 
+    if (!inHash() || inHash() === 'today') opener.current = document.activeElement
+    cameFromFeed.current = true
+    location.hash = encodeURIComponent(id)
+  }, [])
   const close = useCallback(() => {
     if (cameFromFeed.current) { cameFromFeed.current = false; history.back() } else location.hash = 'today'
   }, [])
@@ -114,8 +118,8 @@ export function App() {
       </header>
       <Feed edition={edition} live={news.live} updated={news.updated} covered={!!story} root={feed} seen={seen} onSeen={setSeen} onOpen={open} />
       <div className={story ? 'page open' : 'page'} ref={page} role="dialog" aria-modal="true" aria-label="Breakdown" tabIndex={-1}>
-        <div className="back"><button onClick={close}>Back to today</button></div>
-        {shown && <Article story={shown} />}
+        <div className="back"><button onClick={close}>Back</button></div>
+        {shown && ('steps' in shown ? <Article story={shown} /> : <LiveArticle key={shown.id} item={shown} news={news} onOpen={open} />)}
       </div>
     </>
   )

@@ -31,7 +31,7 @@ test('malicious packages share one card a day', () => {
 })
 test('exploited flaws show a day, not an invented time', () => {
   expect(fromKev(JSON.stringify({ vulnerabilities: [{ cveID: 'CVE-1', vendorProject: 'SonicWall', product: 'SMA1000', dateAdded: '2026-12-28' }] }))[0])
-    .toMatchObject({ dayOnly: true, urgent: true, icon: 'sonicwall', at: '2026-12-28T00:00:00.000Z' })
+    .toMatchObject({ dayOnly: true, urgent: true, icon: 'shield', at: '2026-12-28T00:00:00.000Z' })
 })
 test('news sites give a headline and a link, never their text', () => {
   expect(feed({ source: 'BleepingComputer', summary: 'Their words' })!.text).toBeUndefined()

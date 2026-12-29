@@ -13,7 +13,7 @@ npm run collect      # saves the last 24 hours of leads to inbox/
 npm run one-file     # packs the app into one HTML file for a quick preview
 ```
 
-The feed has two parts. The top 5 are written and checked by hand, once a day. Below them come live cards, made by `scripts/live.ts` from the sources in `scripts/lib/sources.ts` with no rewriting: a headline, the facts the source gives, and a link.
+The feed has two parts. The top 5 are written and checked by hand, once a day. Below them come live cards, made by `scripts/live.ts` from the sources in `scripts/lib/sources.ts` with no rewriting. Each one has a breakdown page built from what the source publishes (`scripts/lib/explain.ts`): the attack route from the official severity score, affected versions, outage updates, or the page's own short description.
 
 `.github/workflows/live.yml` rebuilds the live part about every 30 minutes and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". It needs no keys. GitHub pauses scheduled jobs after 60 days without a commit.
 

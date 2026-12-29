@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
 
-export type Item = { source: string; official: boolean; title: string; url: string; published: string; summary: string }
-type Raw = Omit<Item, 'source' | 'official'>
+export type Item = { source: string; official: boolean; title: string; url: string; published: string; summary: string; html?: string }
+export type Raw = Omit<Item, 'source' | 'official'>
 
 const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', processEntities: true, htmlEntities: true })
 const list = <T>(x: T | T[] | undefined): T[] => (x === undefined ? [] : Array.isArray(x) ? x : [x])
@@ -21,12 +21,13 @@ export const iso = (when: unknown): string => {
 }
 
 /** RSS and Atom, reduced to the same shape. */
-export function parseFeed(body: string): Raw[] {
+export function parseFeed(body: string, keepHtml = false): Raw[] {
+  const html = (x: unknown) => (keepHtml ? { html: str(x) } : {})
   const doc = xml.parse(body)
   if (doc.rss?.channel) {
     return list<Record<string, unknown>>(doc.rss.channel.item).map((i) => ({
       title: plain(str(i.title)), url: str(i.link) || str(i.guid),
-      published: iso(i.pubDate ?? i['dc:date']), summary: plain(str(i.description)),
+      published: iso(i.pubDate ?? i['dc:date']), summary: plain(str(i.description)), ...html(i.description),
     }))
   }
   if (doc.feed) {
@@ -34,7 +35,7 @@ export function parseFeed(body: string): Raw[] {
       const links = list(e.link as Record<string, string> | Record<string, string>[])
       return {
         title: plain(str(e.title)), url: (links.find((l) => l['@rel'] === 'alternate') ?? links[0])?.['@href'] ?? str(e.id),
-        published: iso(e.published ?? e.updated), summary: plain(str(e.summary ?? e.content)),
+        published: iso(e.published ?? e.updated), summary: plain(str(e.summary ?? e.content)), ...html(e.summary ?? e.content),
       }
     })
   }

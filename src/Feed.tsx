@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 
 import type { Edition, Story } from './content/schema.ts'
 import type { LiveItem } from './content/live.ts'
 import { Live } from './Live.tsx'
-import { ago } from './ago.ts'
+import { Latest } from './Latest.tsx'
 import { Figure } from './Figure.tsx'
 import { Icon } from './icons/Icon.tsx'
 import { calm } from './calm.ts'
@@ -100,11 +100,7 @@ export function Feed({ edition, live, updated, covered, seen, onSeen, onOpen, ro
             </li>
           ))}
         </ol>
-        {live.length > 0 && (
-          <button className="latest" onClick={() => goTo(root.current!, edition.stories.length + 1, true)}>
-            Latest: {live.length} more{updated && `, updated ${ago(updated)}`}
-          </button>
-        )}
+        {live.length > 0 && <Latest live={live} updated={updated} onOpen={onOpen} />}
       </section>
       {edition.stories.map((s) => (
         <section className="story" key={s.id}>
@@ -116,12 +112,12 @@ export function Feed({ edition, live, updated, covered, seen, onSeen, onOpen, ro
               <Facts story={s} />
               <p className="do">{s.action}</p>
             </div>
-            <button className="more" id={`open-${s.id}`} onClick={() => onOpen(s.id)}>Read the breakdown</button>
+            <button className="more" onClick={() => onOpen(s.id)}>Read the breakdown</button>
           </div>
           <Figure data={s.figure} />
         </section>
       ))}
-      {cards.map((i) => <Live key={i.id} item={i} />)}
+      {cards.map((i) => <Live key={i.id} item={i} onOpen={onOpen} />)}
       <section className="story end">
         <div className="head">
           <h2>You’re all caught up.</h2>

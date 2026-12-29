@@ -3,7 +3,7 @@ import {
   Package, Plane, Puzzle, ScanLine, Server, Shield, TriangleAlert, User, Workflow, type LucideIcon,
 } from 'lucide-react'
 import {
-  si1password, siAndroid, siAnsible, siCitrix, siGoogle, siRedhat, siSonicwall, siAnthropic, siApple, siClaude, siDeepseek, siGithub, siGooglegemini, siHuggingface,
+  si1password, siAndroid, siAnsible, siCitrix, siGoogle, siRedhat, siAnthropic, siApple, siClaude, siDeepseek, siGithub, siGooglegemini, siHuggingface,
   siIndigo, siLinux, siMeta, siMistralai, siMysql, siNextdotjs, siNvidia, siOkta, siPypi, siRust, siVercel,
 } from 'simple-icons'
 import angular from 'devicon/icons/angular/angular-original.svg'
@@ -45,7 +45,7 @@ const logos: Record<LogoId, string | { path: string }> = {
   anthropic: siAnthropic, claude: siClaude, gemini: siGooglegemini, huggingface: siHuggingface, nvidia: siNvidia,
   okta: siOkta, meta: siMeta, mistral: siMistralai, deepseek: siDeepseek, vercel: siVercel, pypi: siPypi,
   nextjs: siNextdotjs, mysql: siMysql, apple: siApple, android: siAndroid,
-  ansible: siAnsible, citrix: siCitrix, google: siGoogle, sonicwall: siSonicwall, redhat: siRedhat,
+  ansible: siAnsible, citrix: siCitrix, google: siGoogle, redhat: siRedhat,
 }
 const glyphs: Record<GlyphId, LucideIcon> = {
   person: User, computer: Monitor, laptop: Laptop, pipeline: Workflow, server: Server, database: Database,

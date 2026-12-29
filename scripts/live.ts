@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { live, liveItem, type LiveItem } from '../src/content/live.ts'
 import { parseFeed, type Item } from './lib/feeds.ts'
 import { fromAdvisories, fromFeed, fromKev, fromMalware, merge } from './lib/live.ts'
+import { preview } from './lib/explain.ts'
 import { advisories, each, KEV, read, reason, sourcesSince } from './lib/sources.ts'
 
 const DAYS = 7
@@ -15,9 +16,9 @@ const attempt = async (name: string, work: () => Promise<void>) => { try { await
 const feeds: LiveItem[] = [], official: LiveItem[] = [], flaws: any[] = [], malware: any[] = [], before: LiveItem[] = []
 const plainFeeds = sourcesSince(since).filter((s) => !/advisories|malware|CISA/.test(s.name))
 const jobs: [string, () => Promise<void>][] = [
-  ...plainFeeds.map(({ name, url, official: o, parse = parseFeed }): [string, () => Promise<void>] => [name, async () => {
+  ...plainFeeds.map(({ name, url, official: o, product, parse = (b) => parseFeed(b, / status$/.test(name)) }): [string, () => Promise<void>] => [name, async () => {
     const items: Item[] = parse(await read(url.replace('hitsPerPage=60', 'hitsPerPage=300'))).map((i) => ({ source: name, official: o, ...i }))
-    feeds.push(...items.flatMap((i) => fromFeed(i) ?? []))
+    feeds.push(...items.flatMap((i) => fromFeed(i, product) ?? []))
   }]),
   ['CISA exploited list', async () => { official.push(...fromKev(await read(KEV))) }],
   ...(['critical', 'high'] as const).map((s): [string, () => Promise<void>] => [`GitHub advisories, ${s}`, async () => { flaws.push(...JSON.parse(await read(advisories(`type=reviewed&severity=${s}&per_page=100`, since)))) }]),
@@ -34,7 +35,14 @@ const names = [...new Set(flaws.flatMap((a) => a.vulnerabilities.filter((v: any)
 await each(names, async (n) => { try { downloads.set(n, JSON.parse(await read(`https://api.npmjs.org/downloads/point/last-week/${n}`)).downloads) } catch { /* unknown packages count as small */ } })
 
 const all = [official, fromAdvisories(flaws, (n) => downloads.get(n) ?? 0), fromMalware(malware), feeds, before]
-const items = merge(all, now, DAYS).flatMap((i) => { const r = liveItem.safeParse(i); if (!r.success) console.error(`Skipped ${i.id}`); return r.success ? [r.data] : [] })
+const merged = merge(all, now, DAYS)
+
+// Pages describe themselves for link previews. Ask each page once, and remember the answer.
+const known = new Map(before.flatMap((i) => (i.about === undefined ? [] : [[i.id, i.about] as const])))
+const ask = merged.filter((i) => { if (known.has(i.id)) i.about = known.get(i.id)!; return i.about === undefined && (i.kind === 'Discussion' || i.kind === 'News') && i.url.startsWith('https://') })
+await each(ask.slice(0, 150), async (i) => { i.about = await preview(i.url) }, 12)
+
+const items = merged.flatMap((i) => { const r = liveItem.safeParse(i); if (!r.success) console.error(`Skipped ${i.id}`); return r.success ? [r.data] : [] })
 if (!items.length) { console.error('Nothing found, keeping the old feed'); process.exit(1) }
 writeFileSync(new URL('../public/content/live.json', import.meta.url), JSON.stringify({ updated: now.toISOString(), items }) + '\n')
 console.log(`${items.length} live cards from ${jobs.length - failed.filter((f) => !f.startsWith('previous')).length} of ${jobs.length} sources`)
