@@ -11,6 +11,7 @@
     "test:phone": "node tests/phone.mjs",
     "check:content": "node scripts/check-content.ts",
     "live": "node scripts/live.ts",
+    "write": "node scripts/write.ts",
     "collect": "node scripts/collect.ts",
     "one-file": "node scripts/one-file.ts"
   },
