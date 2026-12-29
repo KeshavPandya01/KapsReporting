@@ -1,7 +1,7 @@
 // Keeps the last edition readable offline.
 // Pages and news: network first, so readers never see old news while online.
 // Built files: cache first, because their names change whenever their contents do.
-const CACHE = 'dev-news-v2'
+const CACHE = 'dev-news-v3'
 const at = (path) => new URL(path, self.registration.scope).href // the app may live in a subfolder
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -15,9 +15,9 @@ self.addEventListener('activate', (event) => {
     await cache.put(at('./'), page)
     const files = await (await fetch(at('files.json'))).json()
     const index = await fetch(at('content/index.json'))
-    const { latest } = await index.clone().json()
+    const { days } = await index.clone().json()
     await cache.put(at('content/index.json'), index)
-    await Promise.allSettled([...files, `content/${latest}.json`, 'content/live.json'].map((f) => cache.add(at(f))))
+    await Promise.allSettled([...files, ...days.slice(0, 7).map((d) => `content/${d}.json`), 'content/live.json'].map((f) => cache.add(at(f))))
   })())
 })
 
@@ -32,6 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== location.origin) return
+  if (url.href.startsWith(at('s/'))) return // small pages for shared links, always from the network
   if (url.href.startsWith(at('assets/'))) {
     event.respondWith(saved(request).then((hit) => hit ?? fetch(request).then((r) => save(request, r))))
   } else {

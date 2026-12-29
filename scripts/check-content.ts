@@ -1,4 +1,4 @@
-// Refuses invalid news, then points the app at the newest edition.
+// Refuses invalid news, then lists the editions for the app, newest first.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 import { edition } from '../src/content/schema.ts'
@@ -14,7 +14,7 @@ for (const f of files) {
   else console.log(`${f}: ${r.data.stories.length} stories, ok`)
 }
 if (bad) process.exit(1)
-const next = JSON.stringify({ latest: files.at(-1)!.replace('.json', '') }) + '\n'
+const next = JSON.stringify({ days: files.map((f) => f.replace('.json', '')).reverse() }) + '\n'
 const index = new URL('index.json', dir)
 let old = ''
 try { old = readFileSync(index, 'utf8') } catch { /* first run */ }

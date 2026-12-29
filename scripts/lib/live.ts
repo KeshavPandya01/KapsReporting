@@ -64,7 +64,7 @@ export function fromKev(body: string): LiveItem[] {
     source: 'CISA', url: `https://nvd.nist.gov/vuln/detail/${v.cveID}`, at: iso(`${v.dateAdded}T00:00:00Z`),
     text: cut(plain(v.shortDescription ?? '', 600), 240), affected: cut(`${v.product}, ${v.cveID}`, 90),
     detail: {
-      text: prose(v.shortDescription ?? ''), credit: 'From the US cyber security agency, CISA.',
+      text: prose(v.shortDescription ?? ''), credit: 'From the US cyber security agency, CISA.', ...(v.dueDate && { due: v.dueDate }),
       todo: [
         'Install the maker’s update, or follow its instructions to reduce the risk.',
         ...(v.dueDate ? [`US government offices must do this by ${day(v.dueDate)}. It’s a good deadline for everyone else too.`] : []),

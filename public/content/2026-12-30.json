@@ -119,7 +119,8 @@
           "title": "Lava Security: technical details",
           "url": "https://lava.security/blog/ansible-galaxy-zero-day-breach"
         }
-      ]
+      ],
+      "at": "2026-12-28T14:20:00Z"
     },
     {
       "id": "citrix-endpoint-management-breach",
@@ -255,7 +256,8 @@
           "title": "ForeThreat: how it happened",
           "url": "https://forethreat.com/news/citrix-endpoint-management-cloud-breach-xenmobile-cve-2026-90436-dec-2026/"
         }
-      ]
+      ],
+      "at": "2026-12-28T18:00:00Z"
     },
     {
       "id": "claude-desktop-device-check",
@@ -366,7 +368,8 @@
           "title": "Umber Finch check, by an independent developer",
           "url": "https://github.com/LayoutXML/Umber-Finch-check"
         }
-      ]
+      ],
+      "at": "2026-12-29T01:18:00Z"
     },
     {
       "id": "google-gemini-code-copied",
@@ -459,7 +462,8 @@
           "title": "Google: unauthorised copying from a test environment",
           "url": "https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment"
         }
-      ]
+      ],
+      "at": "2026-12-29T14:16:00Z"
     },
     {
       "id": "openssh-10-7",
@@ -550,7 +554,8 @@
           "title": "OpenSSH release notes",
           "url": "https://www.openssh.org/releasenotes.html"
         }
-      ]
+      ],
+      "at": "2026-12-28T13:41:00Z"
     }
   ]
 }

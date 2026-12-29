@@ -1,4 +1,5 @@
 // Builds the automatic part of the feed: public/content/live.json, the last 7 days, newest first.
+// Older items move to older.json for 60 days, so shared links keep working.
 // Set PREVIOUS_LIVE to the address of the live site's own live.json, so items survive after a source drops them.
 import { writeFileSync } from 'node:fs'
 import { live, liveItem, type LiveItem } from '../src/content/live.ts'
@@ -8,6 +9,7 @@ import { preview } from './lib/explain.ts'
 import { advisories, each, KEV, read, reason, sourcesSince } from './lib/sources.ts'
 
 const DAYS = 7
+const KEEP = 60
 const now = new Date()
 const since = new Date(now.getTime() - DAYS * 86_400_000)
 const failed: string[] = []
@@ -29,13 +31,16 @@ if (failed.length > jobs.length / 2) { console.error(`Too many sources failed, k
 
 const previous = process.env.PREVIOUS_LIVE
 if (previous) await attempt('previous feed', async () => { before.push(...live.parse(JSON.parse(await read(previous))).items) })
+if (previous) await attempt('previous older stories', async () => { before.push(...live.parse(JSON.parse(await read(previous.replace('live.json', 'older.json')))).items) })
 
 const downloads = new Map<string, number>()
 const names = [...new Set(flaws.flatMap((a) => a.vulnerabilities.filter((v: any) => v.package.ecosystem === 'npm').map((v: any) => v.package.name as string)))]
 await each(names, async (n) => { try { downloads.set(n, JSON.parse(await read(`https://api.npmjs.org/downloads/point/last-week/${n}`)).downloads) } catch { /* unknown packages count as small */ } })
 
 const all = [official, fromAdvisories(flaws, (n) => downloads.get(n) ?? 0), fromMalware(malware), feeds, before]
-const merged = merge(all, now, DAYS)
+const everything = merge(all, now, KEEP)
+const edge = new Date(now.getTime() - DAYS * 86_400_000).toISOString()
+const merged = everything.filter((i) => i.at >= edge)
 
 // Pages describe themselves for link previews. Ask each page once, and remember the answer.
 const known = new Map(before.flatMap((i) => (i.about === undefined ? [] : [[i.id, i.about] as const])))
@@ -43,7 +48,9 @@ const ask = merged.filter((i) => { if (known.has(i.id)) i.about = known.get(i.id
 await each(ask.slice(0, 150), async (i) => { i.about = await preview(i.url) }, 12)
 
 const items = merged.flatMap((i) => { const r = liveItem.safeParse(i); if (!r.success) console.error(`Skipped ${i.id}`); return r.success ? [r.data] : [] })
+const older = before.length ? everything.filter((i) => i.at < edge && before.some((b) => b.id === i.id)) : []
 if (!items.length) { console.error('Nothing found, keeping the old feed'); process.exit(1) }
 writeFileSync(new URL('../public/content/live.json', import.meta.url), JSON.stringify({ updated: now.toISOString(), items }) + '\n')
+writeFileSync(new URL('../public/content/older.json', import.meta.url), JSON.stringify({ updated: now.toISOString(), items: older }) + '\n')
 console.log(`${items.length} live cards from ${jobs.length - failed.filter((f) => !f.startsWith('previous')).length} of ${jobs.length} sources`)
 if (failed.length) console.error(`Could not read:\n  ${failed.join('\n  ')}`)

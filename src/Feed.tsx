@@ -1,38 +1,20 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import type { Edition, Story } from './content/schema.ts'
-import type { LiveItem } from './content/live.ts'
-import { Live } from './Live.tsx'
-import { Latest } from './Latest.tsx'
+import { whenOf, type Post } from './post.ts'
+import { Actions } from './Actions.tsx'
+import { Headlines } from './Headlines.tsx'
 import { Figure } from './Figure.tsx'
 import { Icon } from './icons/Icon.tsx'
 import { calm } from './calm.ts'
 
 const URGENCY = { 'act-now': 'act now', plan: 'plan for it', know: 'good to know' } as const
 
-export function Kind({ story }: { story: Story }) {
+export function Kind({ post: p }: { post: Post }) {
   return (
     <p className="kind">
-      <span className="logos">{story.icons.map((id) => <Icon key={id} id={id} size={26} />)}</span>
-      <span>{story.kind}, <span className={story.urgency === 'act-now' ? 'mark' : 'dim'}>{URGENCY[story.urgency]}</span></span>
+      <span className="logos">{p.icons.map((id) => <Icon key={id} id={id} size={26} />)}</span>
+      <span>{p.kind}, <span className={p.urgency === 'act-now' ? 'mark' : 'dim'}>{p.ongoing ? 'still going' : URGENCY[p.urgency]}</span></span>
     </p>
   )
-}
-
-function Facts({ story }: { story: Story }) {
-  return (
-    <dl className="facts">
-      <div><dt>Affected</dt><dd>{story.affected}</dd></div>
-      <div><dt>When</dt><dd>{story.when}</dd></div>
-    </dl>
-  )
-}
-
-const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
-export function closing(stories: Story[]): string {
-  const urgent = stories.filter((s) => s.urgency === 'act-now').length
-  const count = `${NUMBERS[stories.length] ?? stories.length} ${stories.length === 1 ? 'story' : 'stories'}.`
-  if (!urgent) return `${count} Nothing needs you to act today.`
-  return `${count} ${NUMBERS[urgent] ?? urgent} ${urgent === 1 ? 'needs' : 'need'} you to act now.`
 }
 
 export function goTo(feed: HTMLElement, screen: number, jump = false) {
@@ -42,19 +24,17 @@ export function goTo(feed: HTMLElement, screen: number, jump = false) {
 
 const BATCH = 8
 
-/** Screen 0 is the headlines, 1 to n are the written stories, then live cards, and the last one is the end. */
-export function Feed({ edition, live, updated, covered, seen, onSeen, onOpen, root }: {
-  edition: Edition; live: LiveItem[]; updated?: string; covered: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void
+/** Screen 0 is the headlines, then one screen per story, and the last one is the end. */
+export function Feed({ posts, updated, covered, seen, onSeen, onOpen, root }: {
+  posts: Post[]; updated?: string; covered: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void
   root: RefObject<HTMLElement | null>
 }) {
   const [shown, setShown] = useState(BATCH)
-  const cards = live.slice(0, shown)
+  const cards = posts.slice(0, shown)
   const drawn = useRef(new WeakSet<Element>())
 
   // Adds more cards well before the reader reaches the last one.
-  useEffect(() => {
-    if (shown < live.length && seen > edition.stories.length + shown - 5) setShown(shown + BATCH)
-  }, [seen, shown, live.length, edition])
+  useEffect(() => { if (shown < posts.length && seen > shown - 5) setShown(shown + BATCH) }, [seen, shown, posts.length])
 
   useEffect(() => {
     const feed = root.current!
@@ -72,7 +52,7 @@ export function Feed({ edition, live, updated, covered, seen, onSeen, onOpen, ro
       watcher.observe(el)
     }
     return () => watcher.disconnect()
-  }, [edition, cards.length, onSeen, root])
+  }, [posts, cards.length, onSeen, root])
 
   const keys = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key]
@@ -83,47 +63,34 @@ export function Feed({ edition, live, updated, covered, seen, onSeen, onOpen, ro
 
   return (
     <main className="feed" ref={root} inert={covered} tabIndex={0} onKeyDown={keys} aria-label="Stories">
-      <section className="headlines">
-        <h1>Top {edition.stories.length} stories</h1>
-        <p className="dim">{closing(edition.stories)}</p>
-        <ol>
-          {edition.stories.map((s, i) => (
-            <li key={s.id}>
-              <button onClick={() => goTo(root.current!, i + 1, true)}>
-                <Icon id={s.icons[0]!} size={24} />
-                <span>
-                  <strong>{s.headline}</strong>
-                  <span className="fact"><i>Affected</i> <span>{s.affected}</span></span>
-                  <span className="fact"><i>When</i> <span>{s.when}{s.urgency === 'act-now' && <>, <span className="mark">act now</span></>}</span></span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        {live.length > 0 && <Latest live={live} updated={updated} onOpen={onOpen} />}
-      </section>
-      {edition.stories.map((s) => (
-        <section className="story" key={s.id}>
+      <Headlines posts={posts} updated={updated} onOpen={onOpen} />
+      {cards.map((p) => (
+        <section className="story" key={p.id}>
           <div className="text">
             <div className="head">
-              <Kind story={s} />
-              <h2>{s.headline}</h2>
-              <p className="sum">{s.summary}</p>
-              <Facts story={s} />
-              <p className="do">{s.action}</p>
+              <Kind post={p} />
+              <h2>{p.headline}</h2>
+              <p className="sum">{p.summary}</p>
+              <dl className="facts">
+                <div><dt>Affected</dt><dd>{p.affected}</dd></div>
+                <div><dt>When</dt><dd>{whenOf(p)}</dd></div>
+              </dl>
+              <p className="do">{p.action}</p>
             </div>
-            <button className="more" onClick={() => onOpen(s.id)}>Read the breakdown</button>
+            <div className="foot">
+              <button className="more" onClick={() => onOpen(p.id)}>Read the breakdown</button>
+              <Actions post={p} />
+            </div>
           </div>
-          <Figure data={s.figure} />
+          <Figure data={p.figure} />
         </section>
       ))}
-      {cards.map((i) => <Live key={i.id} item={i} onOpen={onOpen} />)}
       <section className="story end">
         <div className="head">
           <h2>You’re all caught up.</h2>
-          <p className="sum">{live.length > 0 ? 'That was the last seven days.' : 'New stories will appear here.'}</p>
+          <p className="sum">That was the last seven days.</p>
         </div>
-        <button className="more" onClick={() => goTo(root.current!, 0)}>Back to the headlines</button>
+        <button className="more" onClick={() => goTo(root.current!, 0, true)}>Back to the headlines</button>
       </section>
     </main>
   )

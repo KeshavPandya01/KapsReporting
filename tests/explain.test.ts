@@ -32,6 +32,6 @@ test('reads a page description in either attribute order', () => {
   expect(described('<meta name="description" content="short">')).toBe('')
 })
 test('links stories about the same thing only', () => {
-  const all = [{ id: 'a', name: 'Ansible Galaxy taken offline after a security breach' }, { id: 'b', name: 'Security breach confirmed at Blackboard' }]
-  expect(related('Red Hat takes Ansible Galaxy offline following security breach', 'z', all).map((x) => x.id)).toEqual(['a'])
+  const all = [{ id: 'a', headline: 'Ansible Galaxy taken offline after a security breach' }, { id: 'b', headline: 'Security breach confirmed at Blackboard' }]
+  expect(related({ id: 'z', headline: 'Red Hat takes Ansible Galaxy offline following security breach' }, all).map((x) => x.id)).toEqual(['a'])
 })

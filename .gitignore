@@ -5,3 +5,4 @@ inbox/
 *.log
 test-results/
 public/content/live.json
+public/content/older.json

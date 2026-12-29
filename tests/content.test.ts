@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { edition, type Edition } from '../src/content/schema.ts'
-import { closing } from '../src/Feed.tsx'
 
 const good = JSON.parse(readFileSync(new URL('./data/sample-edition.json', import.meta.url), 'utf8')) as Edition
 const broken = (change: (e: any) => void) => { const e = structuredClone(good); change(e); return edition.safeParse(e).success }
@@ -22,9 +21,3 @@ test.each<[string, (e: any) => void]>([
   ['a table row with a missing cell', (e) => { e.stories[1].check.table.rows[0].pop() }],
   ['a date that does not exist', (e) => { e.date = '2026-02-30' }],
 ])('refuses %s', (_, change) => { expect(broken(change)).toBe(false) })
-
-test('the closing line counts urgent stories', () => {
-  const [a] = good.stories
-  expect(closing(good.stories)).toBe('Five stories. One needs you to act now.')
-  expect(closing([{ ...a!, urgency: 'know' }])).toBe('One story. Nothing needs you to act today.')
-})

@@ -10,6 +10,6 @@ import './styles.css'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator && !window.__EDITION__) {
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !window.__NEWS__) {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* the app works without it */ })
 }

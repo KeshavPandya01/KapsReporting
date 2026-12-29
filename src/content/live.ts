@@ -10,6 +10,7 @@ export const detail = z.object({
   credit: line.optional(),
   /** Read from the official severity score: how an attack like this works in general. */
   route: z.array(z.object({ label: line, note: line, icon: z.enum(ICON_IDS), good: z.boolean().optional() })).min(2).max(8).optional(),
+  due: z.iso.date().optional(),
   score: z.number().min(0).max(10).optional(),
   flaws: z.array(link).max(12).optional(),
   weakness: z.array(line).max(4).optional(),

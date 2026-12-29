@@ -42,6 +42,8 @@ export const story = z.object({
   summary: text.max(180),
   affected: text.max(42),
   when: text.max(32),
+  /** When it became news. Puts the story in its place in the feed. */
+  at: z.iso.datetime().optional(),
   affectsYou: text,
   action: text,
   trust: text,

@@ -2,8 +2,10 @@ import { parseAdvisories, parseHackerNews, parseKev, type Raw } from './feeds.ts
 
 export type Source = { name: string; url: string; official: boolean; parse?: (body: string) => Raw[]; product?: string }
 
+// GitHub allows more requests when its own job identifies itself.
+const token = process.env.GITHUB_TOKEN
 export const read = async (url: string) => {
-  const r = await fetch(url, { headers: { 'user-agent': 'dev-news-reader/0.1' }, signal: AbortSignal.timeout(15_000) })
+  const r = await fetch(url, { headers: { 'user-agent': 'dev-news-reader/0.1', ...(token && url.startsWith('https://api.github.com/') && { authorization: `Bearer ${token}` }) }, signal: AbortSignal.timeout(15_000) })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return r.text()
 }

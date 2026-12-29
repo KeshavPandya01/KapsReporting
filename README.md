@@ -13,10 +13,12 @@ npm run collect      # saves the last 24 hours of leads to inbox/
 npm run one-file     # packs the app into one HTML file for a quick preview
 ```
 
-The feed has two parts. The top 5 are written and checked by hand, once a day. Below them come live cards, made by `scripts/live.ts` from the sources in `scripts/lib/sources.ts` with no rewriting. Each one has a breakdown page built from what the source publishes (`scripts/lib/explain.ts`): the attack route from the official severity score, affected versions, outage updates, or the page's own short description.
+Every story has the same card and the same breakdown page (`src/post.ts`), newest first. Some are written and checked by hand. The rest are put together automatically by `scripts/live.ts` from the sources in `scripts/lib/sources.ts` with no rewriting, from what the source publishes (`scripts/lib/explain.ts`): the attack route from the official severity score, affected versions, outage updates, or the page's own short description.
 
 `.github/workflows/live.yml` rebuilds the live part about every 30 minutes and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". It needs no keys. GitHub pauses scheduled jobs after 60 days without a commit.
 
-A day's top 5 is one file in `public/content/`. See `docs/editor.md` for how to write one, and `docs/design.md` for why things are the way they are.
+People can save stories (kept on their own device) and share them. Each story gets a small page in `dist/s/`, so chat apps show its headline. Shared links work for 60 days.
+
+A day's written stories are one file in `public/content/`. See `docs/editor.md` for how to write one, and `docs/design.md` for why things are the way they are.
 
 Logos come from Devicon (MIT) and Simple Icons (CC0), line icons from Lucide (ISC), fonts are IBM Plex (OFL). Logos are trademarks of their owners and only show what a story is about.

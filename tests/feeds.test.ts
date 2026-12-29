@@ -25,6 +25,7 @@ test('reads advisories, the exploited list and Hacker News', () => {
 })
 test('plain text drops scripts and shortens', () => {
   expect(plain('<script>alert(1)</script>ok')).toBe('ok')
+  expect(plain('It&#x27;s &#8220;fine&#8221; &#39;now&#39;')).toBe('It\'s “fine” \'now\'')
   expect(plain('x'.repeat(500), 10)).toBe('xxxxxxxxx…')
 })
 test('recent keeps the window, newest first, without repeats, undated items or unsafe links', () => {
