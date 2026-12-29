@@ -1,0 +1,556 @@
+{
+  "date": "2026-12-30",
+  "stories": [
+    {
+      "id": "ansible-galaxy-breach",
+      "kind": "Breach",
+      "urgency": "act-now",
+      "icons": [
+        "ansible",
+        "redhat"
+      ],
+      "headline": "Ansible Galaxy taken offline after a security breach",
+      "summary": "Ansible’s public registry has been offline since 26 December. Security firm Lava says uploaded code ran on its servers and exposed secrets.",
+      "affected": "Galaxy accounts and linked GitHub tokens",
+      "when": "7 Dec, offline since 26 Dec",
+      "affectsYou": "Yes, if you signed in to Galaxy with GitHub, publish there, or have downloaded anything from it since 7 December.",
+      "action": "Remove “Ansible Galaxy” from your authorised apps on GitHub, and replace any Galaxy API token.",
+      "trust": "Ansible’s community team confirms the incident and the shutdown. How it happened, and the numbers, come from Lava Security. We found no confirmation of those from Red Hat.",
+      "figure": {
+        "type": "path",
+        "caption": "The route Lava describes. Each point is a layer the uploaded code reached.",
+        "items": [
+          {
+            "label": "Uploaded collection",
+            "note": "7 Dec",
+            "icon": "package"
+          },
+          {
+            "label": "Import worker",
+            "note": "Code ran here",
+            "icon": "pipeline"
+          },
+          {
+            "label": "Worker’s secrets",
+            "note": "Exposed",
+            "icon": "key"
+          },
+          {
+            "label": "Main database",
+            "note": "Queried",
+            "icon": "database"
+          },
+          {
+            "label": "More AWS access",
+            "note": "Denied",
+            "icon": "cloud",
+            "held": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Uploaded collection",
+          "body": "On 7 December, between 09:02 and 09:18 UTC, someone uploaded six test-like collections in 14 versions. All their names start with “exfil”."
+        },
+        {
+          "title": "Import worker",
+          "body": "Galaxy runs a tool called ansible-doc on every upload to build its documentation. The documentation could point to a Python file inside the upload, and the tool ran it.",
+          "note": "Reading documentation shouldn’t run a stranger’s code. Here it did, without isolation."
+        },
+        {
+          "title": "Worker’s secrets",
+          "body": "The worker held production credentials. The code read them, and error messages copied them into a public import log."
+        },
+        {
+          "title": "Main database",
+          "body": "With the database password, the code looked up user and admin credentials. Lava counts 31 Galaxy tokens and 62 GitHub tokens exposed."
+        },
+        {
+          "title": "More AWS access",
+          "body": "Lava says attempts to create a new AWS key and take on other roles were denied."
+        }
+      ],
+      "check": {
+        "code": "ansible-galaxy collection list | grep -i exfil",
+        "list": [
+          "GitHub, Settings, Applications, Authorized OAuth Apps: remove Ansible Galaxy",
+          "Replace any Galaxy token used to publish, including ones stored in CI",
+          "List the collections downloaded since 7 December and compare them with copies you saved earlier, not with a fresh download",
+          "If you run your own Galaxy NG or Private Automation Hub, Lava advises setting run_ansible_doc = False until there is a fix"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "7 Dec",
+            "what": "Six collections uploaded in 16 minutes"
+          },
+          {
+            "when": "26 Dec",
+            "what": "Lava reports it, and Galaxy goes offline"
+          },
+          {
+            "when": "28 Dec",
+            "what": "Ansible’s team confirms a security incident and says all sessions were cancelled"
+          },
+          {
+            "when": "29 Dec",
+            "what": "Lava publishes the technical details"
+          }
+        ]
+      },
+      "unclear": [
+        "When Galaxy will be back",
+        "Whether any genuine collection was changed. Lava says it was possible, but reports no case of it",
+        "Whether self-hosted versions are affected. Lava says that’s likely",
+        "How many admin accounts were exposed. Lava gives two different numbers"
+      ],
+      "sources": [
+        {
+          "title": "Ansible community: Galaxy is down",
+          "url": "https://forum.ansible.com/t/galaxy-ansible-com-currently-down/47041"
+        },
+        {
+          "title": "Lava Security: first report",
+          "url": "https://lava.security/blog/ansible-galaxy-compromise"
+        },
+        {
+          "title": "Lava Security: technical details",
+          "url": "https://lava.security/blog/ansible-galaxy-zero-day-breach"
+        }
+      ]
+    },
+    {
+      "id": "citrix-endpoint-management-breach",
+      "kind": "Breach",
+      "urgency": "act-now",
+      "icons": [
+        "citrix"
+      ],
+      "headline": "Citrix cloud breach: customers told to replace stored keys",
+      "summary": "An attacker used a known flaw in old software to enter Citrix’s cloud service for managing phones and laptops, and copied customer data.",
+      "affected": "Citrix Endpoint Management cloud users",
+      "when": "24 Dec, disclosed 28 Dec",
+      "affectsYou": "Only if your company manages its devices with Citrix Endpoint Management. Citrix says it has no sign that its other products were accessed.",
+      "action": "If you use it, replace every key, token, certificate and password stored in it, even if Citrix hasn’t contacted you.",
+      "trust": "Citrix’s own advisory confirms the flaw and the fixed versions. Its breach notice couldn’t be opened by our reader, so the breach details are as reported by CSO and ForeThreat.",
+      "figure": {
+        "type": "path",
+        "caption": "The order in which the last three were reached isn’t public.",
+        "items": [
+          {
+            "label": "Old Apache Axis",
+            "note": "Known flaw",
+            "icon": "alert"
+          },
+          {
+            "label": "One cloud server",
+            "note": "Taken over",
+            "icon": "server"
+          },
+          {
+            "label": "Service credentials",
+            "note": "Reached",
+            "icon": "key"
+          },
+          {
+            "label": "Customer databases",
+            "note": "Copied from",
+            "icon": "database"
+          },
+          {
+            "label": "Backups",
+            "note": "Reached",
+            "icon": "folder"
+          },
+          {
+            "label": "Other Citrix products",
+            "note": "No sign of access",
+            "icon": "shield",
+            "held": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Old Apache Axis",
+          "body": "The service used Apache Axis, an old Java library. Its flaw, CVE-2026-90436, lets a stranger run code without signing in. It was made public on 6 November.",
+          "note": "CISA listed it as already used in attacks on 18 November, five weeks before this breach."
+        },
+        {
+          "title": "One cloud server",
+          "body": "On 24 December, the attacker used the flaw to take control of one server.",
+          "note": "Citrix hasn’t explained why the old library could still be reached."
+        },
+        {
+          "title": "Credentials, databases and backups",
+          "body": "From there they reached other production systems. The data may include names, emails, phone numbers, device details, location history and stored secrets."
+        },
+        {
+          "title": "Other Citrix products",
+          "body": "Citrix says it rebuilt the service on new servers, replaced its own credentials and removed the old library."
+        }
+      ],
+      "check": {
+        "table": {
+          "head": [
+            "XenMobile Server",
+            "Install at least"
+          ],
+          "rows": [
+            [
+              "10.15",
+              "Rolling Patch 15 Hotfix"
+            ],
+            [
+              "10.16",
+              "Rolling Patch 10 Hotfix"
+            ]
+          ]
+        },
+        "list": [
+          "API keys and access tokens, including Apple VPP and DEP tokens",
+          "Certificates, including the Apple push (APNs) certificate",
+          "Active Directory, Entra ID and LDAP credentials given to the service",
+          "Wi-Fi and VPN passwords sent out through device policies",
+          "Search your Java projects for Apache Axis 1.x, which no longer gets updates"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "6 Nov",
+            "what": "Apache makes the flaw public"
+          },
+          {
+            "when": "18 Nov",
+            "what": "CISA lists it as used in attacks"
+          },
+          {
+            "when": "24 Dec",
+            "what": "Attacker enters the Citrix service"
+          },
+          {
+            "when": "28 Dec",
+            "what": "Citrix tells customers and publishes its advisory"
+          }
+        ]
+      },
+      "unclear": [
+        "How many customers are affected. Citrix says “some”",
+        "Whether the encrypted secrets were unlocked",
+        "Who did it"
+      ],
+      "sources": [
+        {
+          "title": "Citrix advisory CTX697472",
+          "url": "https://support.citrix.com/external/article/CTX697472/citrix-security-advisory-for-impact-of-c.html"
+        },
+        {
+          "title": "CSO: Citrix cloud breach",
+          "url": "https://www.csoonline.com/article/4265519/citrix-cloud-breach-exposes-customer-data-triggers-widespread-credential-reset-warning.html"
+        },
+        {
+          "title": "ForeThreat: how it happened",
+          "url": "https://forethreat.com/news/citrix-endpoint-management-cloud-breach-xenmobile-cve-2026-90436-dec-2026/"
+        }
+      ]
+    },
+    {
+      "id": "claude-desktop-device-check",
+      "kind": "Privacy",
+      "urgency": "plan",
+      "icons": [
+        "claude",
+        "anthropic"
+      ],
+      "headline": "Anthropic removes hidden device check from Claude Desktop",
+      "summary": "An encrypted module in the app collected device details from some personal accounts. Anthropic says it was a test to catch fake accounts.",
+      "affected": "Under 10% of personal Desktop accounts",
+      "when": "15 to 27 Dec 2026",
+      "affectsYou": "Possibly, if you used Claude Desktop with a Free, Pro, Max or Ultra account in those dates. Anthropic says Team, Enterprise, API and terminal Claude Code were not included.",
+      "action": "Update Claude Desktop to 20.3155.2 or newer.",
+      "trust": "Anthropic confirms the test and what it collected. Outside researchers found the module. This app’s stories are written with Claude, which Anthropic makes.",
+      "figure": {
+        "type": "path",
+        "caption": "What was collected is Anthropic’s own account. Nobody outside has confirmed what the reports contained.",
+        "items": [
+          {
+            "label": "Encrypted module",
+            "note": "Inside the app",
+            "icon": "package"
+          },
+          {
+            "label": "Anthropic’s server",
+            "note": "Sends the key",
+            "icon": "key"
+          },
+          {
+            "label": "Your computer",
+            "note": "Details read",
+            "icon": "laptop"
+          },
+          {
+            "label": "Report",
+            "note": "Sent back",
+            "icon": "cloud"
+          },
+          {
+            "label": "Chats and files",
+            "note": "Not read, it says",
+            "icon": "lock",
+            "held": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Encrypted module",
+          "body": "Researchers found a locked module called Umber Finch inside Claude Desktop, unlocked it and made it public."
+        },
+        {
+          "title": "Anthropic’s server",
+          "body": "The module only started after the server sent a key, so Anthropic could choose which accounts ran it."
+        },
+        {
+          "title": "Your computer",
+          "body": "Anthropic says it read machine IDs, serial numbers, hardware, system version, VPN or proxy use, time zone and language, and whether an employer manages the device.",
+          "note": "Anthropic admits the code “was broader than the test required”."
+        },
+        {
+          "title": "Report",
+          "body": "The details went back to Anthropic, with the identifiers scrambled first. It says it is deleting them, except where the law requires it to keep them."
+        },
+        {
+          "title": "Chats and files",
+          "body": "Anthropic says the test did not read chats, documents or typing."
+        }
+      ],
+      "check": {
+        "list": [
+          "Default channel: 20.3155.2 or newer",
+          "“Latest” channel: 20.9373.0 or newer",
+          "“Staggered” channel: 19.39161.8 or newer",
+          "A file named “Umber Finch” means the app asked to run the check. It doesn’t prove that it ran",
+          "A community script can look for traces. Read it before you run it"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "15 Dec",
+            "what": "The test starts"
+          },
+          {
+            "when": "27 Dec",
+            "what": "The test ends, according to Anthropic"
+          },
+          {
+            "when": "29 Dec",
+            "what": "Anthropic’s explanation is widely shared"
+          }
+        ]
+      },
+      "unclear": [
+        "Whether users were told beforehand. Anthropic’s page doesn’t say they were",
+        "The exact number of accounts",
+        "Whether the data has been deleted, which outsiders can’t check"
+      ],
+      "sources": [
+        {
+          "title": "Anthropic: removing a fraud prevention test",
+          "url": "https://support.claude.com/en/articles/19289096-removing-a-fraud-prevention-test-from-claude"
+        },
+        {
+          "title": "Umber Finch check, by an independent developer",
+          "url": "https://github.com/LayoutXML/Umber-Finch-check"
+        }
+      ]
+    },
+    {
+      "id": "google-gemini-code-copied",
+      "kind": "Breach",
+      "urgency": "know",
+      "icons": [
+        "google",
+        "gemini"
+      ],
+      "headline": "Google says an attacker copied code from two Gemini 4 models",
+      "summary": "Someone used an employee credential to enter a separate cloud test environment and copied code from Gemini 4 Hydrogen and Carbon.",
+      "affected": "Code of Gemini 4 Hydrogen and Carbon",
+      "when": "24 and 25 Dec 2026",
+      "affectsYou": "Not directly. Google says its products work normally and it saw no access to customer or user data.",
+      "action": "Nothing for Gemini users. Check that your own test environments are as protected as your live ones.",
+      "trust": "Confirmed by Google, 29 December",
+      "figure": {
+        "type": "path",
+        "caption": "Google hasn’t published the full route. These are the points it confirms.",
+        "items": [
+          {
+            "label": "Employee credential",
+            "note": "Misused",
+            "icon": "key"
+          },
+          {
+            "label": "Cloud test environment",
+            "note": "Entered",
+            "icon": "cloud"
+          },
+          {
+            "label": "Gemini 4 code",
+            "note": "Copied",
+            "icon": "code"
+          },
+          {
+            "label": "Customer data",
+            "note": "No sign of access",
+            "icon": "lock",
+            "held": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Employee credential",
+          "body": "Google says the attacker used “a vulnerability involving an employee credential”. It gives no more detail."
+        },
+        {
+          "title": "Cloud test environment",
+          "body": "The credential opened a standalone environment that held Gemini models.",
+          "note": "Test environments often hold real assets with weaker protection."
+        },
+        {
+          "title": "Gemini 4 code",
+          "body": "Code from versions of two public models was copied. Google’s post doesn’t mention the weights, the trained numbers that make a model work."
+        },
+        {
+          "title": "Customer data",
+          "body": "Google saw no sign of access to customer, user or training data, of changes to its models, or of access to unreleased ones."
+        }
+      ],
+      "check": {
+        "list": [
+          "Test environments need the same sign-in rules as live ones",
+          "Employee credentials expire quickly and only work from known devices",
+          "Large downloads from test environments raise an alert",
+          "Real code, models and data are kept out of test environments where possible"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "24 and 25 Dec",
+            "what": "Attacker copies the code"
+          },
+          {
+            "when": "29 Dec",
+            "what": "Google publishes its statement"
+          }
+        ]
+      },
+      "unclear": [
+        "How the credential was obtained",
+        "Whether model weights were taken",
+        "Who did it. Google is working with the police"
+      ],
+      "sources": [
+        {
+          "title": "Google: unauthorised copying from a test environment",
+          "url": "https://blog.google/innovation-and-ai/technology/safety-security/unauthorized-exfiltration-testing-environment"
+        }
+      ]
+    },
+    {
+      "id": "openssh-10-7",
+      "kind": "Tool update",
+      "urgency": "plan",
+      "icons": [
+        "key",
+        "linux"
+      ],
+      "headline": "OpenSSH 10.7 fixes security bugs and changes the default key",
+      "summary": "The new version closes several security holes. New keys are now ECDSA P-384 unless you ask for another type, and some old settings stop working.",
+      "affected": "Servers and scripts that use SSH",
+      "when": "28 Dec 2026",
+      "affectsYou": "Yes, if you run SSH servers or have scripts that create keys. Existing keys keep their type.",
+      "action": "Update when your system offers it, and name the key type in your scripts.",
+      "trust": "Confirmed in the OpenSSH release notes",
+      "figure": {
+        "type": "diff",
+        "caption": "The same command now makes a different kind of key.",
+        "lines": [
+          {
+            "sign": " ",
+            "text": "ssh-keygen"
+          },
+          {
+            "sign": "-",
+            "text": "makes ed25519"
+          },
+          {
+            "sign": "+",
+            "text": "makes ecdsa P-384"
+          },
+          {
+            "sign": " ",
+            "text": "ssh-keygen -t ed25519"
+          },
+          {
+            "sign": " ",
+            "text": "still makes ed25519"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Security fixes",
+          "body": "The most serious one is in the client. A hostile server could attack it, but only if you use connection sharing in the unusual “-O proxy” mode.",
+          "note": "Two others affect Kerberos sign-in and builds that use the optional LDNS library. The project says most of the rest are hard to reach."
+        },
+        {
+          "title": "New default key",
+          "body": "ssh-keygen used to make ed25519 keys. It now makes ECDSA P-384 keys. Scripts that expect a file called id_ed25519 will break."
+        },
+        {
+          "title": "Shared connections",
+          "body": "The way %C and %j are calculated has changed, so open shared connections from an older version won’t be found. Restart them."
+        },
+        {
+          "title": "Forwarded agents",
+          "body": "Someone using your forwarded agent can no longer add security keys or remove smart card providers by default."
+        },
+        {
+          "title": "Coming next",
+          "body": "The next version turns off an older key exchange method, finite-field Diffie-Hellman, in the client. Compression will be removed later."
+        }
+      ],
+      "check": {
+        "code": "ssh -V\ngrep -rn \"ssh-keygen\" . | grep -v -- \"-t \"",
+        "list": [
+          "Scripts that create keys name the type with -t",
+          "Build scripts no longer rely on --with-ldns",
+          "sshd_config still works as expected if you use PermitListen with GatewayPorts",
+          "RSA certificate authority keys meet your RequiredRSASize"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "28 Dec",
+            "what": "OpenSSH 10.7 released"
+          }
+        ]
+      },
+      "unclear": [
+        "When each Linux distribution will ship it"
+      ],
+      "sources": [
+        {
+          "title": "OpenSSH release notes",
+          "url": "https://www.openssh.org/releasenotes.html"
+        }
+      ]
+    }
+  ]
+}

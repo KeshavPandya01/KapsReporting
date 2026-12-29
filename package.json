@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:phone": "node tests/phone.mjs",
     "check:content": "node scripts/check-content.ts",
+    "live": "node scripts/live.ts",
     "collect": "node scripts/collect.ts",
     "one-file": "node scripts/one-file.ts"
   },

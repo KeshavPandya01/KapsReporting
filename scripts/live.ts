@@ -1,0 +1,41 @@
+// Builds the automatic part of the feed: public/content/live.json, the last 7 days, newest first.
+// Set PREVIOUS_LIVE to the address of the live site's own live.json, so items survive after a source drops them.
+import { writeFileSync } from 'node:fs'
+import { live, liveItem, type LiveItem } from '../src/content/live.ts'
+import { parseFeed, type Item } from './lib/feeds.ts'
+import { fromAdvisories, fromFeed, fromKev, fromMalware, merge } from './lib/live.ts'
+import { advisories, each, KEV, read, reason, sourcesSince } from './lib/sources.ts'
+
+const DAYS = 7
+const now = new Date()
+const since = new Date(now.getTime() - DAYS * 86_400_000)
+const failed: string[] = []
+const attempt = async (name: string, work: () => Promise<void>) => { try { await work() } catch (e) { failed.push(`${name}: ${reason(e)}`) } }
+
+const feeds: LiveItem[] = [], official: LiveItem[] = [], flaws: any[] = [], malware: any[] = [], before: LiveItem[] = []
+const plainFeeds = sourcesSince(since).filter((s) => !/advisories|malware|CISA/.test(s.name))
+const jobs: [string, () => Promise<void>][] = [
+  ...plainFeeds.map(({ name, url, official: o, parse = parseFeed }): [string, () => Promise<void>] => [name, async () => {
+    const items: Item[] = parse(await read(url.replace('hitsPerPage=60', 'hitsPerPage=300'))).map((i) => ({ source: name, official: o, ...i }))
+    feeds.push(...items.flatMap((i) => fromFeed(i) ?? []))
+  }]),
+  ['CISA exploited list', async () => { official.push(...fromKev(await read(KEV))) }],
+  ...(['critical', 'high'] as const).map((s): [string, () => Promise<void>] => [`GitHub advisories, ${s}`, async () => { flaws.push(...JSON.parse(await read(advisories(`type=reviewed&severity=${s}&per_page=100`, since)))) }]),
+  ['GitHub malware', async () => { malware.push(...JSON.parse(await read(advisories('type=malware&per_page=100', since)))) }],
+]
+await each(jobs, ([name, work]) => attempt(name, work))
+if (failed.length > jobs.length / 2) { console.error(`Too many sources failed, keeping the old feed:\n  ${failed.join('\n  ')}`); process.exit(1) }
+
+const previous = process.env.PREVIOUS_LIVE
+if (previous) await attempt('previous feed', async () => { before.push(...live.parse(JSON.parse(await read(previous))).items) })
+
+const downloads = new Map<string, number>()
+const names = [...new Set(flaws.flatMap((a) => a.vulnerabilities.filter((v: any) => v.package.ecosystem === 'npm').map((v: any) => v.package.name as string)))]
+await each(names, async (n) => { try { downloads.set(n, JSON.parse(await read(`https://api.npmjs.org/downloads/point/last-week/${n}`)).downloads) } catch { /* unknown packages count as small */ } })
+
+const all = [official, fromAdvisories(flaws, (n) => downloads.get(n) ?? 0), fromMalware(malware), feeds, before]
+const items = merge(all, now, DAYS).flatMap((i) => { const r = liveItem.safeParse(i); if (!r.success) console.error(`Skipped ${i.id}`); return r.success ? [r.data] : [] })
+if (!items.length) { console.error('Nothing found, keeping the old feed'); process.exit(1) }
+writeFileSync(new URL('../public/content/live.json', import.meta.url), JSON.stringify({ updated: now.toISOString(), items }) + '\n')
+console.log(`${items.length} live cards from ${jobs.length - failed.filter((f) => !f.startsWith('previous')).length} of ${jobs.length} sources`)
+if (failed.length) console.error(`Could not read:\n  ${failed.join('\n  ')}`)

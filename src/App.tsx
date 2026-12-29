@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Edition, Story } from './content/schema.ts'
+import type { Live, LiveItem } from './content/live.ts'
 import { Article } from './Article.tsx'
 import { Feed, goTo } from './Feed.tsx'
 
-declare global { interface Window { __EDITION__?: Edition } }
+declare global { interface Window { __EDITION__?: Edition; __LIVE__?: Live } }
 
-async function load(): Promise<Edition> {
-  if (window.__EDITION__) return window.__EDITION__
-  const get = async (file: string) => {
-    const r = await fetch(`${import.meta.env.BASE_URL}content/${file}`)
-    if (!r.ok) throw new Error(`${file}: ${r.status}`)
-    return r.json()
-  }
-  const { latest } = await get('index.json')
-  return get(`${latest}.json`)
+type News = { edition: Edition; updated?: string; live: LiveItem[] }
+const REFRESH = 10 * 60_000
+
+async function get(file: string) {
+  const r = await fetch(`${import.meta.env.BASE_URL}content/${file}`)
+  if (!r.ok) throw new Error(`${file}: ${r.status}`)
+  return r.json()
+}
+async function load(): Promise<News> {
+  const edition: Edition = window.__EDITION__ ?? await get(`${(await get('index.json')).latest}.json`)
+  // The written stories still work if the live part can't be read.
+  const live: Live | undefined = window.__LIVE__ ?? await get('live.json').catch(() => undefined)
+  const covered = new Set(edition.stories.flatMap((s) => s.sources.map((x) => x.url)))
+  return { edition, updated: live?.updated, live: (live?.items ?? []).filter((i) => !covered.has(i.url)) }
 }
 
 const day = (iso: string) =>
@@ -23,7 +29,8 @@ const day = (iso: string) =>
 const inHash = () => decodeURIComponent(location.hash.slice(1))
 
 export function App() {
-  const [edition, setEdition] = useState<Edition>()
+  const [news, setNews] = useState<News>()
+  const edition = news?.edition
   const [failed, setFailed] = useState(false)
   const [seen, setSeen] = useState(0)
   const [openId, setOpenId] = useState(inHash)
@@ -34,9 +41,24 @@ export function App() {
 
   const fetchEdition = useCallback(() => {
     setFailed(false)
-    load().then(setEdition, () => setFailed(true))
+    load().then(setNews, () => setFailed(true))
   }, [])
   useEffect(fetchEdition, [fetchEdition])
+
+  // Refreshes quietly, but only on the first screen, so a story never moves while someone reads it.
+  const idle = seen === 0 && !!news
+  useEffect(() => {
+    if (!idle) return
+    let last = Date.now()
+    const refresh = () => {
+      if (document.hidden || Date.now() - last < REFRESH) return
+      last = Date.now()
+      load().then(setNews, () => { /* keep what we have */ })
+    }
+    const timer = setInterval(refresh, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh) }
+  }, [idle])
 
   // The open story lives in the address, so the phone's back button closes it.
   useEffect(() => {
@@ -67,7 +89,7 @@ export function App() {
     return () => removeEventListener('keydown', esc)
   }, [story, close])
 
-  if (!edition) {
+  if (!news || !edition) {
     return (
       <div className="wait-screen" role="status">
         {failed ? (
@@ -88,9 +110,9 @@ export function App() {
         {seen === 0
           ? <span>{day(edition.date)}{edition.sample && ', sample'}</span>
           : <button onClick={() => goTo(feed.current!, 0)}>Headlines</button>}
-        <span className="count">{seen === 0 ? `${total} stories` : seen <= total ? `${seen}/${total}` : 'done'}</span>
+        <span className="count">{seen === 0 ? `Top ${total}` : seen <= total ? `${seen}/${total}` : 'latest'}</span>
       </header>
-      <Feed edition={edition} covered={!!story} root={feed} seen={seen} onSeen={setSeen} onOpen={open} />
+      <Feed edition={edition} live={news.live} updated={news.updated} covered={!!story} root={feed} seen={seen} onSeen={setSeen} onOpen={open} />
       <div className={story ? 'page open' : 'page'} ref={page} role="dialog" aria-modal="true" aria-label="Breakdown" tabIndex={-1}>
         <div className="back"><button onClick={close}>Back to today</button></div>
         {shown && <Article story={shown} />}

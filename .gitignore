@@ -4,3 +4,4 @@ dist-preview/
 inbox/
 *.log
 test-results/
+public/content/live.json

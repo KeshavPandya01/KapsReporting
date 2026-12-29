@@ -5,6 +5,7 @@ export const LOGOS = [
   'chrome', 'firefox', 'vuejs', 'angular', 'svelte', 'git', 'bun', 'vscode', 'windows', 'cloudflare',
   'github', 'rust', '1password', 'indigo', 'anthropic', 'claude', 'gemini', 'huggingface', 'nvidia',
   'okta', 'meta', 'mistral', 'deepseek', 'vercel', 'pypi', 'nextjs', 'mysql', 'apple', 'android',
+  'ansible', 'citrix', 'google', 'sonicwall', 'redhat',
 ] as const
 
 /** Simple line icons, for layers of a system and for anything without a logo. */

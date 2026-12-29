@@ -6,9 +6,9 @@ import { defineConfig } from 'vitest/config'
 const fileList: Plugin = {
   name: 'file-list',
   generateBundle(_, bundle) {
-    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.woff')).map((f) => `/${f}`)
-    this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...files, '/manifest.webmanifest', '/icon-192.png']) })
+    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.woff'))
+    this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...files, 'manifest.webmanifest', 'icon-192.png']) })
   },
 }
 
-export default defineConfig({ plugins: [react(), fileList], test: { include: ['tests/**/*.test.ts'] } })
+export default defineConfig({ base: './', plugins: [react(), fileList], test: { include: ['tests/**/*.test.ts'] } })

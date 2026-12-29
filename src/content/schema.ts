@@ -34,7 +34,7 @@ export const figure = z.discriminatedUnion('type', [
 
 export const story = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{2,60}$/).refine((id) => id !== 'today', '"today" is the address of the feed'),
-  kind: z.enum(['Breach', 'Vulnerability', 'Outage', 'Language update', 'AI launch', 'Tool update']),
+  kind: z.enum(['Breach', 'Vulnerability', 'Outage', 'Language update', 'AI launch', 'Tool update', 'Privacy']),
   urgency: z.enum(['act-now', 'plan', 'know']),
   icons: z.array(icon).min(1).max(3),
   /** Says what happened and names who or what it happened to. */

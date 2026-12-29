@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { edition, type Edition } from '../src/content/schema.ts'
 import { closing } from '../src/Feed.tsx'
 
-const good = JSON.parse(readFileSync(new URL('../public/content/2026-12-29.json', import.meta.url), 'utf8')) as Edition
+const good = JSON.parse(readFileSync(new URL('./data/sample-edition.json', import.meta.url), 'utf8')) as Edition
 const broken = (change: (e: any) => void) => { const e = structuredClone(good); change(e); return edition.safeParse(e).success }
 
 test('the sample edition is valid and uses every diagram type', () => {

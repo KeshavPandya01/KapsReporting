@@ -1,5 +1,8 @@
-import { useEffect, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import type { Edition, Story } from './content/schema.ts'
+import type { LiveItem } from './content/live.ts'
+import { Live } from './Live.tsx'
+import { ago } from './ago.ts'
 import { Figure } from './Figure.tsx'
 import { Icon } from './icons/Icon.tsx'
 import { calm } from './calm.ts'
@@ -37,11 +40,21 @@ export function goTo(feed: HTMLElement, screen: number, jump = false) {
   all[Math.max(0, Math.min(all.length - 1, screen))]?.scrollIntoView({ behavior: jump || calm() ? 'auto' : 'smooth' })
 }
 
-/** Screen 0 is the headlines, 1 to n are the stories, and the last one is the end. */
-export function Feed({ edition, covered, seen, onSeen, onOpen, root }: {
-  edition: Edition; covered: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void
+const BATCH = 8
+
+/** Screen 0 is the headlines, 1 to n are the written stories, then live cards, and the last one is the end. */
+export function Feed({ edition, live, updated, covered, seen, onSeen, onOpen, root }: {
+  edition: Edition; live: LiveItem[]; updated?: string; covered: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void
   root: RefObject<HTMLElement | null>
 }) {
+  const [shown, setShown] = useState(BATCH)
+  const cards = live.slice(0, shown)
+  const drawn = useRef(new WeakSet<Element>())
+
+  // Adds more cards well before the reader reaches the last one.
+  useEffect(() => {
+    if (shown < live.length && seen > edition.stories.length + shown - 5) setShown(shown + BATCH)
+  }, [seen, shown, live.length, edition])
 
   useEffect(() => {
     const feed = root.current!
@@ -54,11 +67,12 @@ export function Feed({ edition, covered, seen, onSeen, onOpen, root }: {
       }
     }, { root: feed, rootMargin: '-50% 0px' }) // whichever screen crosses the middle
     for (const el of feed.children) {
-      if (!calm()) el.classList.add('wait')
+      if (!calm() && !drawn.current.has(el)) el.classList.add('wait')
+      drawn.current.add(el)
       watcher.observe(el)
     }
     return () => watcher.disconnect()
-  }, [edition, onSeen, root])
+  }, [edition, cards.length, onSeen, root])
 
   const keys = (e: KeyboardEvent) => {
     const step = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key]
@@ -68,9 +82,10 @@ export function Feed({ edition, covered, seen, onSeen, onOpen, root }: {
   }
 
   return (
-    <main className="feed" ref={root} inert={covered} tabIndex={0} onKeyDown={keys} aria-label="Today’s stories">
+    <main className="feed" ref={root} inert={covered} tabIndex={0} onKeyDown={keys} aria-label="Stories">
       <section className="headlines">
-        <h1>Today’s headlines</h1>
+        <h1>Top {edition.stories.length} stories</h1>
+        <p className="dim">{closing(edition.stories)}</p>
         <ol>
           {edition.stories.map((s, i) => (
             <li key={s.id}>
@@ -85,6 +100,11 @@ export function Feed({ edition, covered, seen, onSeen, onOpen, root }: {
             </li>
           ))}
         </ol>
+        {live.length > 0 && (
+          <button className="latest" onClick={() => goTo(root.current!, edition.stories.length + 1, true)}>
+            Latest: {live.length} more{updated && `, updated ${ago(updated)}`}
+          </button>
+        )}
       </section>
       {edition.stories.map((s) => (
         <section className="story" key={s.id}>
@@ -101,10 +121,11 @@ export function Feed({ edition, covered, seen, onSeen, onOpen, root }: {
           <Figure data={s.figure} />
         </section>
       ))}
+      {cards.map((i) => <Live key={i.id} item={i} />)}
       <section className="story end">
         <div className="head">
-          <h2>That’s everything for today.</h2>
-          <p className="sum">{closing(edition.stories)}</p>
+          <h2>You’re all caught up.</h2>
+          <p className="sum">{live.length > 0 ? 'That was the last seven days.' : 'New stories will appear here.'}</p>
         </div>
         <button className="more" onClick={() => goTo(root.current!, 0)}>Back to the headlines</button>
       </section>

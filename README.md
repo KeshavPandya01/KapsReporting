@@ -8,10 +8,15 @@ npm run dev          # work on the app
 npm test             # unit tests
 npm run build        # checks the content and types, then builds to dist/
 npm run test:phone   # uses the built app like a phone would (needs Microsoft Edge)
+npm run live         # rebuilds the automatic part of the feed, the last 7 days
 npm run collect      # saves the last 24 hours of leads to inbox/
 npm run one-file     # packs the app into one HTML file for a quick preview
 ```
 
-A day's news is one file in `public/content/`. See `docs/editor.md` for how to write one, and `docs/design.md` for why things are the way they are.
+The feed has two parts. The top 5 are written and checked by hand, once a day. Below them come live cards, made by `scripts/live.ts` from the sources in `scripts/lib/sources.ts` with no rewriting: a headline, the facts the source gives, and a link.
+
+`.github/workflows/live.yml` rebuilds the live part about every 30 minutes and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". It needs no keys. GitHub pauses scheduled jobs after 60 days without a commit.
+
+A day's top 5 is one file in `public/content/`. See `docs/editor.md` for how to write one, and `docs/design.md` for why things are the way they are.
 
 Logos come from Devicon (MIT) and Simple Icons (CC0), line icons from Lucide (ISC), fonts are IBM Plex (OFL). Logos are trademarks of their owners and only show what a story is about.

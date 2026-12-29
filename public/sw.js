@@ -1,7 +1,8 @@
 // Keeps the last edition readable offline.
 // Pages and news: network first, so readers never see old news while online.
 // Built files: cache first, because their names change whenever their contents do.
-const CACHE = 'dev-news-v1'
+const CACHE = 'dev-news-v2'
+const at = (path) => new URL(path, self.registration.scope).href // the app may live in a subfolder
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => {
@@ -10,13 +11,13 @@ self.addEventListener('activate', (event) => {
     await self.clients.claim()
     // The first visit loads before this worker is in charge, so save that page's files now.
     const cache = await caches.open(CACHE)
-    const page = await fetch('/')
-    await cache.put('/', page)
-    const files = await (await fetch('/files.json')).json()
-    const index = await fetch('/content/index.json')
+    const page = await fetch(at('./'))
+    await cache.put(at('./'), page)
+    const files = await (await fetch(at('files.json'))).json()
+    const index = await fetch(at('content/index.json'))
     const { latest } = await index.clone().json()
-    await cache.put('/content/index.json', index)
-    await Promise.allSettled([...files, `/content/${latest}.json`].map((f) => cache.add(f)))
+    await cache.put(at('content/index.json'), index)
+    await Promise.allSettled([...files, `content/${latest}.json`, 'content/live.json'].map((f) => cache.add(at(f))))
   })())
 })
 
@@ -31,10 +32,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== location.origin) return
-  if (url.pathname.startsWith('/assets/')) {
+  if (url.href.startsWith(at('assets/'))) {
     event.respondWith(saved(request).then((hit) => hit ?? fetch(request).then((r) => save(request, r))))
   } else {
-    const key = request.mode === 'navigate' ? '/' : request
+    const key = request.mode === 'navigate' ? at('./') : request
     event.respondWith(fetch(request).then((r) => save(key, r)).catch(async () => (await saved(key)) ?? Response.error()))
   }
 })

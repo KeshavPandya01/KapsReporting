@@ -16,7 +16,7 @@ export function Article({ story: s }: { story: Story }) {
       </dl>
       <Figure data={s.figure} />
 
-      <h2>{s.kind === 'Breach' || s.kind === 'Outage' || s.kind === 'Vulnerability' ? 'How it happened' : 'What changes'}</h2>
+      <h2>{s.kind === 'Breach' || s.kind === 'Outage' || s.kind === 'Vulnerability' || s.kind === 'Privacy' ? 'How it happened' : 'What changes'}</h2>
       <div className="steps">
         {s.steps.map((x) => (
           <section key={x.title}>
