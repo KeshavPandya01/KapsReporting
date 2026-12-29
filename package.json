@@ -1,0 +1,37 @@
+{
+  "name": "dev-news-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run check:content && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:phone": "node tests/phone.mjs",
+    "check:content": "node scripts/check-content.ts",
+    "collect": "node scripts/collect.ts",
+    "one-file": "node scripts/one-file.ts"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "devicon": "2.18.0",
+    "fast-xml-parser": "5.12.1",
+    "lucide-react": "1.91.0",
+    "playwright-core": "1.66.0",
+    "simple-icons": "16.41.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
+  }
+}

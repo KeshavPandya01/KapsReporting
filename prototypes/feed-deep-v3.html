@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Developer news feed, prototype 3</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14222B;--page:#DDE4E8;--paper:#F7FAFB;--bad:#B0123B;--ok:#0B6B4F;
+--out:cubic-bezier(.23,1,.32,1);--inout:cubic-bezier(.77,0,.175,1);--drawer:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box;margin:0}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body{background:var(--page);color:var(--ink);font:400 16px/1.5 "Schibsted Grotesk","Segoe UI",sans-serif;height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 160ms var(--out)}
+button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.app{height:100%;display:grid;grid-template-columns:400px minmax(0,860px);gap:28px;justify-content:center;padding:24px}
+.phone{height:100%;max-height:840px;border:9px solid var(--ink);border-radius:44px;overflow:hidden;align-self:center}
+.feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.feed::-webkit-scrollbar{display:none}
+
+/* story worlds */
+.breach{--bg:#CFC2F5;--fg:var(--ink);--hi:#fff}
+.pkg{--bg:#B0123B;--fg:#fff;--hi:#FFC2D0}
+.board{--bg:#10294D;--fg:#fff;--hi:#FFD23F}
+.gil{--bg:#73C8FF;--fg:var(--ink);--hi:#fff}
+.roll{--bg:#38D3A2;--fg:var(--ink);--hi:#F9FF8A}
+.done{--bg:var(--paper);--fg:var(--ink);justify-content:center}
+.story{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;padding:22px 22px calc(20px + env(safe-area-inset-bottom));background:var(--bg);color:var(--fg);overflow:hidden}
+.story>:not(.scene){position:relative;z-index:1}
+.top{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
+.scene{flex:1;min-height:0;position:relative;margin:12px 0}
+.story h2{font-size:33px;line-height:1.03;font-weight:900;letter-spacing:-.03em;text-wrap:balance}
+.say{font-size:17px;line-height:1.35;font-weight:500;margin-top:10px}
+.trust{font-size:14px;line-height:1.35;margin-top:8px}
+.acts{display:flex;gap:10px;margin-top:14px}
+.acts button{flex:1;padding:12px 8px;border-radius:14px;font-weight:700;border:2px solid currentColor}
+.acts .main{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.acts [aria-pressed=true]{background:var(--hi);color:var(--ink);border-color:var(--hi)}
+
+/* breach: an intruder falls through plates and stops at the last one */
+.stack{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-evenly}
+.plate{position:relative;height:26px;display:flex;align-items:center;padding-left:176px;font-weight:700;font-size:16px}
+.plate::before,.plate::after{content:"";position:absolute;left:34px;top:50%;width:84px;height:84px;margin-top:-42px;border-radius:12px;transform:rotateX(66deg) rotateZ(45deg);background:#fff;box-shadow:5px 5px 0 #8F7FC6}
+.plate::after{background:var(--bad);box-shadow:5px 5px 0 #6B0823;opacity:0;transition:opacity .16s linear;transition-delay:calc(.35s + var(--i)*.24s)}
+.live .plate::after{opacity:1}
+.plate.held::after{background:var(--ink);box-shadow:5px 5px 0 #000}
+.plate span{white-space:nowrap;transition:opacity .2s;transition-delay:calc(.35s + var(--i)*.24s);opacity:.5}
+.live .plate span{opacity:1}
+.drop{position:absolute;left:67px;top:0;width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid #fff;z-index:3;opacity:0}
+
+/* npm: malware climbs a dependency tree */
+.tree{position:absolute;inset:0;width:100%;height:100%}
+.tree path{fill:none;stroke:#D8486D;stroke-width:4}
+.tree .hot{stroke:var(--hi);stroke-width:6;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .42s var(--inout);transition-delay:calc(var(--d)*.4s)}
+.live .tree .hot{stroke-dashoffset:0}
+.tree rect{fill:#8A0B2C;transition:fill .15s;transition-delay:calc(var(--d)*.4s)}
+.tree text{fill:#fff;font-weight:700;font-size:16px;text-anchor:middle;transition:fill .15s;transition-delay:calc(var(--d)*.4s)}
+.live .tree rect{fill:var(--hi)}.live .tree text{fill:var(--ink)}
+.live .tree .end rect{fill:var(--ink)}.live .tree .end text{fill:#fff}
+
+/* outage: split-flap board */
+.flaps{position:absolute;inset:0;display:grid;grid-template-columns:repeat(11,1fr);gap:4px;align-content:center;perspective:500px}
+.flaps b{display:grid;place-items:center;height:54px;border-radius:5px;background:linear-gradient(#06152B 49%,#020A17 49% 51%,#0A1D3A 51%);color:var(--hi);font-size:23px;font-weight:700}
+.flaps b:nth-child(n+23){color:#fff}
+
+/* GIL: four threads share one turn, or all run */
+.bars{position:absolute;inset:0 0 96px;display:flex;flex-direction:column;justify-content:space-evenly}
+.lane{height:38px;border-radius:12px;background:#3FA6E6;overflow:hidden}
+.lane i{display:block;height:100%;border-radius:12px;background:var(--ink);transform:translateX(-100%)}
+.turn{position:absolute;bottom:58px;left:0;right:0;text-align:center;font-weight:700}
+.swap{position:absolute;bottom:0;left:0;right:0;padding:12px;border-radius:14px;background:#fff;font-weight:700}
+
+/* model launch */
+.burst{position:absolute;left:50%;top:50%;width:460px;height:460px;margin:-230px;border-radius:50%;background:repeating-conic-gradient(var(--hi) 0 9deg,transparent 9deg 24deg);transform:scale(.4) rotate(-30deg);opacity:0;transition:transform .9s var(--out) .5s,opacity .15s .5s}
+.live .burst{transform:none;opacity:1}
+.ver{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:190px;line-height:1;font-weight:900;letter-spacing:-.05em}
+.digit{height:1em;overflow:hidden;padding-right:.05em}
+.digit span{display:block;height:1em;transition:transform .7s var(--inout) .15s}
+.live .digit span{transform:translateY(-100%)}
+
+/* breakdown */
+.deep{height:100%;overflow-y:auto;background:var(--paper);border-radius:28px;overscroll-behavior:contain;outline-offset:-6px}
+.hero{background:var(--bg);color:var(--fg);padding:30px 32px 26px}
+.hero h1{font-size:36px;line-height:1.05;font-weight:900;letter-spacing:-.03em;text-wrap:balance;max-width:18ch}
+.hero dl{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:20px}
+.hero dt{font-weight:700}.hero dd{margin:2px 0 0;font-weight:500;line-height:1.38}
+.close{display:none}
+.pad{padding:28px 32px}
+.deep h3{font-size:24px;line-height:1.15;font-weight:900;letter-spacing:-.02em;margin-bottom:6px}
+.lead{max-width:62ch}
+.walk{display:grid;grid-template-columns:310px minmax(0,1fr);gap:32px;margin-top:20px}
+.map{position:sticky;top:20px;align-self:start;padding-left:30px}
+.map ol{list-style:none;padding:0;display:grid;gap:6px;position:relative}
+.map li button{width:100%;min-height:52px;text-align:left;padding:7px 12px;border-radius:10px;background:#E3EBEF;line-height:1.22;transition:background .2s,color .2s,transform 160ms var(--out)}
+.map strong{display:block}.map small{font-size:14px;display:block;min-height:17px}
+.map .bad button{background:#F8D5DE;color:#7A0927}.map .ok button{background:#CBEBDF;color:#064C38}.map .info button{background:#D6E6F8;color:#123A66}
+.map .now button{background:var(--ink);color:#fff}
+.dot{position:absolute;left:-25px;top:0;width:16px;height:16px;border-radius:50%;background:var(--bad);transition:transform .42s var(--inout);z-index:2}
+.map ol::before{content:"";position:absolute;left:-19px;top:24px;bottom:24px;width:4px;border-radius:2px;background:#C9D5DB}
+.step{min-height:210px;padding-bottom:26px;transition:opacity .2s}
+.step.off{opacity:.42}
+.step h4{font-size:20px;line-height:1.2;margin-bottom:5px}
+.step p{max-width:56ch}
+.note{margin-top:9px;padding-left:14px;border-left:4px solid var(--bad)}
+.note.fix{border-color:var(--ok)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.deep ul{padding-left:19px}.deep li+li{margin-top:5px}
+.map li+li{margin-top:0!important}
+.time{list-style:none;padding:0!important;margin-top:10px}
+.time li{display:grid;grid-template-columns:112px 1fr;gap:14px;padding:7px 0}
+.time b{font-variant-numeric:tabular-nums}
+.check{list-style:none;padding:0!important;margin-top:12px}
+.check label{display:grid;grid-template-columns:24px 1fr;gap:10px;cursor:pointer;padding:5px 0;max-width:66ch}
+.check input{width:21px;height:21px;margin:2px 0 0;accent-color:var(--ink)}
+.check input:checked+span{opacity:.55;text-decoration:line-through}
+.code{position:relative;margin-top:14px;background:var(--ink);color:#fff;border-radius:12px;padding:16px 92px 16px 16px;font:15px/1.55 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.code button{position:absolute;right:9px;top:9px;padding:7px 13px;border-radius:8px;background:#fff;color:var(--ink);font:700 14px "Schibsted Grotesk","Segoe UI",sans-serif}
+.code del{color:#FFB3C3;text-decoration:none;display:block}.code ins{color:#8FF0CB;text-decoration:none;display:block}
+table{border-collapse:collapse;margin-top:12px;width:100%;max-width:560px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 12px 6px 0;border-bottom:1px solid #D3DDE2}
+.deep a{color:#0A4E8A;text-underline-offset:3px}
+.sec+.sec{margin-top:34px}
+
+@media(max-width:1080px){
+ .app{display:block;position:relative;padding:0;max-width:480px;margin:auto}
+ .phone{max-height:none;border:0;border-radius:0}
+ .deep{position:absolute;inset:0;border-radius:0;transform:translateY(100%);visibility:hidden;transition:transform .42s var(--drawer),visibility .42s;z-index:9}
+ .deep.open{transform:none;visibility:visible}
+ .close{display:block;position:sticky;top:0;z-index:6;width:100%;padding:14px 20px;background:var(--ink);color:#fff;text-align:left;font-weight:700}
+ .hero{padding:22px 20px}.hero h1{font-size:30px}.hero dl{grid-template-columns:1fr;gap:12px}
+ .pad{padding:24px 20px}
+ .walk{grid-template-columns:1fr;gap:16px}
+ .map{top:52px;z-index:4;background:var(--paper);padding:8px 0 10px 28px;margin:0 -4px;box-shadow:0 12px 14px -8px rgba(20,34,43,.22)}
+ .map ol{gap:4px}.map li button{min-height:34px;padding:4px 10px;display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:15px}
+ .map small{font-size:13px;text-align:right;min-height:0}
+ .map ol::before{top:16px;bottom:16px}
+ .step{min-height:230px}.two{grid-template-columns:1fr;gap:20px}.time li{grid-template-columns:92px 1fr}
+}
+@media(max-width:1080px) and (max-height:720px){.story h2{font-size:26px}.say{font-size:16px;margin-top:6px}.trust{margin-top:5px}.plate{font-size:14px;padding-left:158px}.plate::before,.plate::after{width:62px;height:62px;margin-top:-31px;left:45px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;transition-delay:0s!important}.drop{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+ <main class="phone"><div class="feed" id="feed" tabindex="0" aria-label="Today’s stories. Scroll for the next one."></div></main>
+ <section class="deep" id="deep" tabindex="-1" aria-label="Full breakdown"></section>
+</div>
+<script>
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches,narrow=matchMedia('(max-width:1080px)');
+const S=[
+{k:'breach',kind:'Breach',level:'Plan for it',h:'One fake job interview got through seven layers',say:'Check that nobody can release your code without a review.',trust:'Confirmed in 1Password’s own report, 17 December',
+ what:'An attacker reached a 1Password production service and downloaded account records for some US users.',me:'Directly, only if 1Password contacted you. But your release process may have the same gaps.',act:'Require a review before any code can be tagged and released.',
+ mt:'Follow the attacker, layer by layer',ml:'Seven layers were crossed in five days. The eighth held, because the servers never had the keys to open it.',
+ L:['A developer','Personal computer','Work laptop','GitHub','Release pipeline','Production service','Database','Encrypted vaults'],
+ P:[[0,'Tricked','bad','The interview was fake','On 14 November, someone posing as a recruiter gave a developer a live coding challenge. The code contained malware.'],
+ [1,'Malware ran','bad','It ran on a personal computer','The developer did the challenge on their own machine, outside the company’s control.'],
+ [2,'Reached by SSH','bad','It jumped to a work laptop','The attacker used a remote SSH connection to move to the developer’s Linux work laptop, then took a GitHub token from it.','Remote access was against policy, but nothing technical blocked it. The laptop also lacked some security tools.','Incoming remote access is now blocked by a technical control.'],
+ [3,'Code copied','bad','The token opened GitHub','On 17 November, the attacker used the token to download private source code.','A stolen token was enough. The report doesn’t say how long it was valid.','Every credential the attacker touched was replaced or revoked.'],
+ [4,'No review','bad','Unreviewed code was released','On 19 November, the attacker pushed code and tagged it as a release. Automation did the rest.','A release tag didn’t need an approved pull request, and unreviewed branches could read repository secrets.','Changes now need approval before they can be merged and tagged.'],
+ [5,'Live, 24 min','bad','It went live in production','The malicious code ran inside one backend service. It was rolled back 24 minutes after going live.'],
+ [6,'Rows taken','bad','Rows left the database','The service was used to download some rows from two tables: names, emails, account details and sign-in metadata.'],
+ [7,'Held','ok','The vaults stayed shut','1Password found no evidence that vault data was accessed. Vaults are encrypted with keys made from the user’s password and Secret Key, which its servers never have. If your servers can’t decrypt data, someone who breaks into them can’t either.']],
+ time:[['14 Nov','Fake interview'],['14 to 17 Nov','GitHub token stolen'],['17 Nov','Source code downloaded'],['19 Nov','Malicious release, data taken, rolled back'],['26 Nov','Last sign of an access attempt'],['17 Dec','Full report published']],
+ ct:'Does your team have the same gaps?',check:['A release tag needs an approved pull request','Unreviewed branches can’t read secrets','Release tokens are short-lived and limited to one repository','Remote access to work laptops is blocked, not just forbidden','Coding tests from strangers run in a throwaway machine'],
+ yes:['How the attacker moved, step by step','Which kinds of data were taken','Other regions, such as Canada and Europe, were not affected'],no:['How many users were affected','How it was detected, which this report doesn’t say','The outside review by CrowdStrike is still running'],
+ src:[['1Password: root cause and fixes','https://1password.com/blog/security-incident-root-cause-remediation-nov-2026']]},
+
+{k:'pkg',kind:'Vulnerability',level:'Act now',h:'npm install could have stolen your keys',say:'Check your lockfile for 11 bad versions, starting with keyv 6.0.0.',trust:'Confirmed by Snyk, Datadog and Singapore’s cyber agency',
+ what:'On 4 August, malicious versions of keyv and related packages were published to npm.',me:'Yes, if one was ever installed on your laptop or build server. They often arrive through other packages.',act:'Run the check below. If you find one, treat that machine as compromised.',
+ mt:'How it travelled from one repo to your laptop',ml:'You didn’t have to import or run the package. Installing it was enough.',
+ L:['keyv on GitHub','Release workflow','npm registry','npm install','Your machine','More packages'],
+ P:[[0,'Code planted','bad','Malicious code entered the source','At 09:02 UTC, a commit on a copy of the project added a hidden loader. Minutes later it was on the main branch. Nobody has confirmed how the attacker got access.'],
+ [1,'Signed as genuine','bad','The real workflow built it','The project’s own release system built and signed the package, so its proof of origin was real.','A signature proves where a package was built. It doesn’t prove the code is safe.'],
+ [2,'Published','bad','It appeared on npm','keyv 6.0.0 went live at 09:35 UTC. Ten more related releases followed within an hour.'],
+ [3,'Script ran','bad','Installing it ran the code','A preinstall script started the malware before anything was imported.','A clean import doesn’t help. The code runs before your app does.','Turn install scripts off, and allow only the few you need.'],
+ [4,'Secrets read','bad','It searched for keys','It looked for GitHub and npm tokens, SSH keys, cloud credentials, environment variables and more.'],
+ [5,'Spread','bad','Stolen tokens spread it further','The worm used stolen npm tokens to publish infected versions of other packages. Singapore’s agency counts over 1,300 versions in the whole campaign.']],
+ time:[['09:02 UTC','First malicious commit'],['09:35','keyv 6.0.0 published'],['09:49','First public issue reports'],['10:09 to 10:28','Ten more bad releases'],['10:39','npm starts removing them']],
+ ct:'Check your project',code:'npm ls keyv flat-cache file-entry-cache cacheable cacheable-request cache-manager ecto @cacheable/memory @cacheable/net @cacheable/node-cache @cacheable/utils',
+ table:[['keyv','6.0.0','5.6.0'],['flat-cache','6.1.24','6.1.23'],['file-entry-cache','11.1.6','11.1.5'],['cacheable','2.5.1','2.5.0'],['cacheable-request','13.0.20','13.0.19'],['cache-manager','7.2.10','7.2.9'],['ecto','5.0.1','5.0.0'],['@cacheable/memory','2.2.1','2.2.0'],['@cacheable/net','2.1.1','2.1.0'],['@cacheable/node-cache','3.1.2','3.1.1'],['@cacheable/utils','2.5.1','2.5.0']],
+ check:['Compare the results with the bad versions above','If one was installed, disconnect that machine','Find and disable “gh-token-monitor” before you revoke GitHub tokens, because revoking may trigger it','Replace every key that machine could reach, working from a clean one'],
+ yes:['The 11 core releases and their versions','The code ran through a preinstall script'],no:['How the attacker first got in','How many machines were affected','The full list of packages: sources give different counts'],
+ src:[['Snyk: inside the compromise','https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/'],['Datadog Security Labs: technical analysis','https://securitylabs.datadoghq.com/articles/npm-worm-compromises-popular-npm-packages/'],['Cyber Security Agency of Singapore','https://www.csa.gov.sg/alerts-and-advisories/advisories/ad-2026-009/']]},
+
+{k:'board',kind:'Outage',level:'Plan for it',h:'A security scan broke Azure and grounded flights',say:'List what fails in your app if its storage goes away for a night.',trust:'Cause confirmed by Microsoft. Flight count from news reports.',
+ what:'Microsoft’s own security scan knocked storage servers offline across 57 regions. IndiGo cancelled at least 280 flights.',me:'Only if you, or a service you rely on, use Azure Storage.',act:'Find your hidden dependencies, and decide how you’d work without them.',
+ mt:'How one small agent reached an airport',ml:'Start at the bottom. The failure climbed through every layer that trusted the one below it.',
+ L:['Passengers','IndiGo’s systems','Azure services','Storage servers','Host Agent','Security scan'],
+ P:[[5,'Triggered it','bad','An authorised scan started it','Microsoft ran an internal security scan. It hit a bug that had been in the software since it was first written.','The scan wasn’t treated as a software change, so it skipped the usual slow, region-by-region rollout.','Security scans now roll out gradually too.'],
+ [4,'Crashed','bad','The Host Agent crashed','This small program runs on every server and reports whether it is healthy. On some servers, it stopped.','','The permanent fix is expected in April 2027.'],
+ [3,'Taken offline','bad','The servers were pulled offline','Without a health report, Azure took those servers offline by design. No more than 10% of storage servers in any region were hit, and no data was lost.'],
+ [2,'Lost their disks','bad','Other services fell with it','Virtual machines lost their disks. SQL Database, Key Vault, App Service and others failed too, because they depend on storage.'],
+ [1,'Went down','bad','IndiGo’s systems failed','IndiGo blamed a global Microsoft outage and said it was working with its reservation provider. Which Azure service it depended on isn’t public.'],
+ [0,'280+ cancelled','bad','Airports went manual','At Pune, staff wrote boarding passes by hand from 12:50 am. The airline’s website showed at least 280 cancellations that morning.']],
+ time:[['10:50 pm','Storage servers begin failing'],['11:55 pm','The scan ends, but servers keep crashing'],['12:45 am','Microsoft suspects the Host Agent'],['1:41 am','A working fix is tested'],['6:55 am','IndiGo says its systems are back'],['10:00 am','Over 99.9% of data is reachable'],['5:25 pm','Everything is restored']],tn:'Indian time, 13 to 14 December',
+ ct:'Would your app survive this?',check:['You know which cloud services your providers depend on','Your app shows something useful when storage is down','Critical work has a manual or offline fallback','Scans and scripts roll out as carefully as code'],
+ yes:['The trigger, the bug and the recovery times','It was not a cyberattack'],no:['Which Azure service took IndiGo down','The final number of cancelled flights','Early reports blamed a bad update. Microsoft’s later report says it was the scan.'],
+ src:[['Microsoft: Azure status history (YG6T-SK8)','https://azure.status.microsoft/en-us/status/history/'],['The Federal: IndiGo disruption','https://thefederal.com/category/business/indigo-hit-by-microsoft-azure-glitch-flights-delayed-cancelled-266088']]},
+
+{k:'gil',kind:'Language update',level:'Good to know',h:'Python can now run without its big lock',say:'Nothing to do today. Try it if your code uses heavy threading.',trust:'Confirmed in Python’s own documentation',
+ what:'A Python build without the GIL is officially supported. It’s optional, and the normal build still has the lock.',me:'Not unless you install the free-threaded build.',act:'Nothing yet. For CPU-heavy threads, test it on a side project.',
+ mt:'What changes inside Python',ml:'The GIL is a single lock that lets one thread run Python code at a time. Removing it means its job has to be done elsewhere.',
+ L:['Your threads','The GIL','Dicts, lists, sets','Memory counting','C extensions'],
+ P:[[0,'Waiting in turn','info','Four threads, one turn','In normal Python, threads take turns. Four CPU-heavy threads finish no faster than one.'],
+ [1,'Removed','ok','The big lock goes away','In the free-threaded build, threads can run Python code at the same time on different CPU cores.'],
+ [2,'Own small locks','info','Each object protects itself','Built-in types now use their own internal locks. For your own shared data, still use threading.Lock.'],
+ [3,'Two paths','info','Counting references gets smarter','Python uses a fast path when a thread owns an object, and a slower one when others do. That adds about 1% to 8% to single-threaded code, depending on the system.'],
+ [4,'Can undo it','bad','One old extension can bring it back','If you import a C extension that isn’t marked as ready, Python may switch the GIL back on and print a warning.','You could think you’re running without the GIL when you aren’t.','Check it while your program is running, as shown below.']],
+ time:[['Python 3.13','Experimental build'],['Python 3.14','Officially supported, still optional'],['Not decided','Becomes the default']],
+ ct:'Check whether the GIL is really off',code:'import sys\nprint(sys._is_gil_enabled())  # False means it is off',
+ check:['Your C extensions support free threading','Shared data has its own locks','Threads don’t share the same iterator','You measured memory use, which is usually higher'],
+ yes:['The build is supported but optional','The normal build still has the GIL'],no:['When, or whether, it becomes the default'],
+ src:[['Python docs: free threading','https://docs.python.org/3/howto/free-threading-python.html'],['PEP 779','https://peps.python.org/pep-0779/']]},
+
+{k:'roll',kind:'AI launch',level:'Good to know',h:'GPT-6.3 Astra is out. Two old settings are gone.',say:'Before switching, remove Pro mode and Ultrafast from your requests.',trust:'Confirmed in OpenAI’s documentation',
+ what:'OpenAI released GPT-6.3 Astra at the same price as 6.2: $8 in and $40 out per million tokens.',me:'Only if your app calls OpenAI’s API.',act:'Change the model name, fix two settings, and run your own tests.',
+ mt:'Where it touches your code',ml:'For most apps it’s one line. For two groups, the old settings no longer work.',
+ L:['Your code','API request','GPT-6.3 Astra','Your agent’s actions'],
+ P:[[0,'One line','info','Change the model name','Swap gpt-6.2-astra for gpt-6.3-astra. OpenAI says most other settings can stay the same.'],
+ [1,'Two removed','bad','Check two settings','Pro mode and Ultrafast aren’t supported on this model.','','Remove mode “pro”, and change service_tier from “ultrafast” to “fast”.'],
+ [2,'Audio, video','info','What’s new in the model','It can take in audio and video directly, and OpenAI says the API is 25% faster. Its launch benchmarks compare it with rivals, not with 6.2.'],
+ [3,'Watch closely','bad','Agents may go further than asked','OpenAI says that in some tests it was more likely to continue past warnings or do more than the user asked.','This matters if your agent can delete, pay or deploy.','Keep a human approval step for risky actions.']],
+ time:[['Now','Available in the API as gpt-6.3-astra'],['No date yet','GPT-6.2 Astra shutdown: none found']],
+ ct:'The change in your code',diff:[['-','model: "gpt-6.2-astra"'],['+','model: "gpt-6.3-astra"'],['-','service_tier: "ultrafast"'],['+','service_tier: "fast"']],
+ check:['Your own test prompts still pass','Pro mode and Ultrafast are gone from your requests','Risky agent actions ask a human first'],
+ yes:['The price, model name and removed settings'],no:['Exact launch day: trackers say 11 December','Benchmark scores are OpenAI’s own and not independently checked here'],
+ src:[['OpenAI: introducing GPT-6.3 Astra','https://openai.com/index/introducing-gpt-6-3-astra/'],['OpenAI: migration guide','https://developers.openai.com/api/docs/guides/latest-model']]}
+];
+
+/* scenes */
+const node=(x,y,w,t,d,c='')=>`<g class="${c}" style="--d:${d}"><rect x="${x-w/2}" y="${y-21}" width="${w}" height="42" rx="11"/><text x="${x}" y="${y+6}">${t}</text></g>`;
+const edge=(p,d)=>`<path d="${p}"/><path class="hot" pathLength="1" style="--d:${d}" d="${p}"/>`;
+const scene={
+ breach:s=>`<div class="stack">${s.L.map((l,i)=>`<div class="plate ${i===7?'held':''}" style="--i:${i}"><span>${l}</span></div>`).join('')}<div class="drop"></div></div>`,
+ pkg:()=>`<svg class="tree" viewBox="0 0 338 380" preserveAspectRatio="xMidYMid meet">${edge('M169 350C169 310 88 310 88 270',1)}${edge('M169 350C169 310 254 310 254 270',1.2)}${edge('M88 270V190',2)}${edge('M88 190C88 150 169 150 169 110',3)}${edge('M254 270C254 170 169 190 169 110',2.8)}${edge('M169 110V32',4)}${node(169,350,96,'keyv',.6)}${node(88,270,122,'flat-cache',2)}${node(254,270,122,'cacheable',2.2)}${node(88,190,148,'file-entry-cache',3)}${node(169,110,150,'a tool you use',4)}${node(169,32,150,'your laptop',5,'end')}</svg>`,
+ board:()=>`<div class="flaps">${'<b></b>'.repeat(44)}</div>`,
+ gil:()=>`<div class="bars">${'<div class="lane"><i></i></div>'.repeat(4)}</div>`,
+ roll:()=>`<div class="burst"></div><div class="ver">6.<div class="digit"><span>2</span><span>3</span></div></div>`};
+const feed=document.getElementById('feed'),deep=document.getElementById('deep');
+feed.innerHTML=S.map((s,i)=>`<article class="story ${s.k}" data-i="${i}"><div class="top"><span>${s.kind}</span><span>${s.level}</span></div><div class="scene"><div aria-hidden="true">${scene[s.k](s)}</div>${s.k==='gil'?'<p class="turn" aria-live="polite">One thread runs at a time</p><button class="swap">Remove the lock</button>':''}</div><h2>${s.h}</h2><p class="say">${s.say}</p><p class="trust">${s.trust}</p><div class="acts"><button class="main" data-open>See how it happened</button><button data-save aria-pressed="false" style="flex:0 0 88px">Save</button></div></article>`).join('')+`<article class="story done"><h2>You’re caught up.</h2><p class="say">Five stories. One needs action today, two need planning.</p><div class="acts"><button class="main" data-top>Back to the first story</button></div></article>`;
+feed.querySelector('.gil [data-open]').textContent='See what changes';feed.querySelector('.roll [data-open]').textContent='See what changes';
+
+/* scene motion that needs script */
+const run=new WeakMap();
+const stop=el=>{(run.get(el)||[]).forEach(a=>a.cancel?a.cancel():clearInterval(a));run.set(el,[])};
+function flaps(el){const b=[...el.querySelectorAll('.flaps b')],t=['AZURE','STORAGE','280 FLIGHTS','CANCELLED'].map(r=>r.padEnd(11)).join('');
+ if(still)return b.forEach((x,i)=>x.textContent=t[i]);
+ let n=0;b.forEach(x=>x.textContent=' ');
+ const id=setInterval(()=>{n++;b.forEach((x,i)=>{const end=4+(i%11)*.8+Math.floor(i/11)*5;if(n<end-6||n>end+1)return;const c=n>=end?t[i]:t[i]===' '?' ':'ABCDEFGHKLMNPRSTUVXZ0123456789'[Math.random()*30|0];if(x.textContent!==c){x.textContent=c;x.animate([{transform:'rotateX(-80deg)'},{transform:'none'}],{duration:90,easing:'cubic-bezier(.23,1,.32,1)'})}});if(n>32)clearInterval(id)},70);run.get(el).push(id)}
+function threads(el){const free=el.dataset.free==='1';stop(el);
+ el.querySelectorAll('.lane i').forEach((x,l)=>{const f=[];const at=(o,p)=>f.push({offset:o,transform:`translateX(${-100+p*25}%)`});
+  if(free){at(0,0);at(.225,4);at(1,4)}else{at(0,0);for(let r=0;r<4;r++){const a=(r*4+l)/16*.9;at(a,r);at(a+.9/16,r+1)}at(1,4)}
+  if(still){x.style.transform=`translateX(${free?0:-100+[50,25,25,25][l]}%)`;return}
+  run.get(el).push(x.animate(f,{duration:5600,iterations:Infinity}))})}
+function fall(el){if(still)return;const d=el.querySelector('.drop'),p=[...el.querySelectorAll('.plate')].map(x=>x.offsetTop+x.offsetHeight/2-9);
+ run.get(el).push(d.animate([{opacity:0,transform:`translateY(${p[0]-60}px)`,offset:0},{opacity:1,offset:.06},{transform:`translateY(${p[0]}px)`,offset:.16,opacity:1},{transform:`translateY(${p[7]-12}px)`,offset:.9,opacity:1},{transform:`translateY(${p[7]-26}px)`,offset:.95,opacity:1},{transform:`translateY(${p[7]-12}px)`,offset:1,opacity:1}],{duration:2150,fill:'forwards'}))}
+const play=el=>{stop(el);({board:flaps,gil:threads,breach:fall}[el.classList[1]]||(()=>{}))(el)};
+
+/* breakdown */
+let cur=-1,opener;
+const li=a=>a.map(x=>`<li>${x}</li>`).join('');
+function render(i){if(i===cur)return;cur=i;const s=S[i];deep.className='deep '+s.k+(deep.classList.contains('open')?' open':'');
+ deep.innerHTML=`<button class="close">Back to stories</button><div class="hero"><h1>${s.h}</h1><dl><div><dt>What happened?</dt><dd>${s.what}</dd></div><div><dt>Does it affect me?</dt><dd>${s.me}</dd></div><div><dt>What should I do?</dt><dd>${s.act}</dd></div></dl></div>
+ <div class="pad"><div class="sec"><h3>${s.mt}</h3><p class="lead">${s.ml}</p><div class="walk"><div class="map"><ol><span class="dot" aria-hidden="true"></span>${s.L.map((l,n)=>`<li data-l="${n}"><button><strong>${l}</strong><small></small></button></li>`).join('')}</ol></div><div class="steps">${s.P.map((p,n)=>`<article class="step" data-n="${n}"><h4>${p[3]}</h4><p>${p[4]}</p>${p[5]?`<p class="note"><strong>${s.k==='breach'||s.k==='board'?'What was missing':'Watch out'}:</strong> ${p[5]}</p>`:''}${p[6]?`<p class="note fix"><strong>${s.k==='breach'||s.k==='board'?'Afterwards':'What to do'}:</strong> ${p[6]}</p>`:''}</article>`).join('')}</div></div></div>
+ <div class="sec"><h3>${s.ct}</h3>${s.code?`<div class="code"><code>${s.code}</code><button data-copy>Copy</button></div>`:''}${s.diff?`<div class="code" style="padding-right:16px">${s.diff.map(d=>d[0]==='-'?`<del>- ${d[1]}</del>`:`<ins>+ ${d[1]}</ins>`).join('')}</div>`:''}${s.table?`<table><thead><tr><th>Package</th><th>Bad version</th><th>Safe version</th></tr></thead><tbody>${s.table.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}<ul class="check">${s.check.map(c=>`<li><label><input type="checkbox"><span>${c}</span></label></li>`).join('')}</ul></div>
+ <div class="sec"><h3>Timeline</h3>${s.tn?`<p>${s.tn}</p>`:''}<ol class="time">${s.time.map(t=>`<li><b>${t[0]}</b><span>${t[1]}</span></li>`).join('')}</ol></div>
+ <div class="sec two"><div><h3>Confirmed</h3><ul>${li(s.yes)}</ul></div><div><h3>Still unclear</h3><ul>${li(s.no)}</ul></div></div>
+ <div class="sec"><h3>Sources</h3><ul>${s.src.map(x=>`<li><a href="${x[1]}" target="_blank" rel="noreferrer">${x[0]}</a></li>`).join('')}</ul></div></div>`;
+ deep.scrollTop=0;last=-1;mark()}
+let last=-1;
+function mark(){const st=[...deep.querySelectorAll('.step')];if(!st.length)return;const b=deep.getBoundingClientRect(),map=deep.querySelector('.map').getBoundingClientRect();
+ const line=narrow.matches?Math.max(b.top+b.height*.6,map.bottom+90):b.top+b.height*.45;
+ let n=0;st.forEach((x,j)=>{if(x.getBoundingClientRect().top<line)n=j});if(n===last)return;last=n;const P=S[cur].P;
+ st.forEach((x,j)=>x.classList.toggle('off',j!==n));
+ deep.querySelectorAll('.map li').forEach(x=>{const l=+x.dataset.l,j=P.findIndex(p=>p[0]===l),on=j>=0&&j<=n;x.className=(on?P[j][2]:'')+(j===n?' now':'');x.querySelector('small').textContent=on?P[j][1]:'';
+  const bt=x.querySelector('button');if(j===n){bt.setAttribute('aria-current','step');deep.querySelector('.dot').style.transform=`translateY(${x.offsetTop+x.offsetHeight/2-8}px)`}else bt.removeAttribute('aria-current')})}
+let tick;deep.addEventListener('scroll',()=>{if(!tick)tick=requestAnimationFrame(()=>{tick=0;mark()})},{passive:true});addEventListener('resize',()=>{last=-1;mark()});
+const close=()=>{deep.classList.remove('open');opener&&opener.focus({preventScroll:true})};
+deep.addEventListener('click',async e=>{const l=e.target.closest('.map li');
+ if(l){const j=S[cur].P.findIndex(p=>p[0]===+l.dataset.l),x=deep.querySelectorAll('.step')[j],b=deep.getBoundingClientRect(),m=deep.querySelector('.map').getBoundingClientRect();
+  const y=x.getBoundingClientRect().top-b.top-(narrow.matches?m.height+70:b.height*.3);deep.scrollBy({top:y,behavior:still?'auto':'smooth'})}
+ if(e.target.closest('.close'))close();
+ const c=e.target.closest('[data-copy]');if(c){try{await navigator.clipboard.writeText(S[cur].code);c.textContent='Copied'}catch{c.textContent='Select it'}setTimeout(()=>c.textContent='Copy',1600)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&deep.classList.contains('open'))close()});
+feed.addEventListener('click',e=>{const q=x=>e.target.closest(x),el=q('.story');
+ if(q('[data-open]')){opener=q('[data-open]');render(+el.dataset.i);if(narrow.matches){deep.scrollTop=0;deep.classList.add('open')}else deep.scrollTo({top:deep.querySelector('.pad').offsetTop-deep.offsetTop,behavior:still?'auto':'smooth'});deep.focus({preventScroll:true})}
+ const sv=q('[data-save]');if(sv){const on=sv.getAttribute('aria-pressed')!=='true';sv.setAttribute('aria-pressed',on);sv.textContent=on?'Saved':'Save'}
+ if(q('.swap')){const f=el.dataset.free!=='1';el.dataset.free=f?'1':'0';q('.swap').textContent=f?'Put the lock back':'Remove the lock';el.querySelector('.turn').textContent=f?'All four run at once':'One thread runs at a time';threads(el)}
+ if(q('[data-top]'))feed.scrollTo({top:0,behavior:still?'auto':'smooth'})});
+const io=new IntersectionObserver(es=>es.forEach(e=>{const el=e.target;if(e.isIntersecting&&!el.classList.contains('live')){el.classList.add('live');play(el);if(!narrow.matches)render(+el.dataset.i)}else if(!e.isIntersecting&&el.classList.contains('live')){el.classList.remove('live');stop(el)}}),{root:feed,threshold:.55});
+feed.querySelectorAll('[data-i]').forEach(x=>io.observe(x));render(0);
+document.fonts&&document.fonts.ready.then(()=>{last=-1;mark()});
+</script>
+</body>
+</html>

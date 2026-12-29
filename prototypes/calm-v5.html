@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Developer news, prototype 5</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#1A1D23;--dim:#5C6370;--line:#DFE2E7;--fill:#F3F4F6;--mark:#B3261E;--ok:#2B6B4A}
+@media(prefers-color-scheme:dark){:root{--bg:#1B1E24;--ink:#ECEEF1;--dim:#A2A9B5;--line:#383D47;--fill:#262A32;--mark:#F08A80;--ok:#7CC5A0}}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--ink);font:400 17px/1.55 "IBM Plex Sans","Segoe UI",sans-serif}
+button{font:500 16px/1.3 "IBM Plex Sans","Segoe UI",sans-serif;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:left}
+:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:2px}
+a{color:inherit;text-underline-offset:3px}
+.dim{color:var(--dim)}.mark{color:var(--mark)}
+.bar{position:fixed;z-index:2;inset:0 0 auto;height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 48px 0;display:flex;justify-content:space-between;align-items:center;background:var(--bg);font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums}
+.feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+.feed::-webkit-scrollbar{display:none}
+.story{min-height:100%;scroll-snap-align:start;scroll-snap-stop:always;padding:96px 48px 64px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:88px;align-items:center;max-width:1200px;margin:auto}
+.kind{font-size:15px;font-weight:500;margin-bottom:14px}
+h1,h2{font-weight:600;letter-spacing:-.022em;text-wrap:balance}
+h2{font-size:44px;line-height:1.12}
+.sum{margin-top:18px;font-size:19px;line-height:1.5;max-width:48ch}
+.do{margin-top:14px;max-width:52ch;color:var(--dim)}
+.more{margin-top:28px;min-height:44px;padding:11px 18px;border-radius:7px;background:var(--ink);color:var(--bg)}
+.more:active{opacity:.85}
+.fig figcaption{font-size:15px;color:var(--dim);margin-top:16px;line-height:1.45}
+/* path: layers crossed */
+.path{list-style:none;padding:0}
+.path li{position:relative;padding:8px 0 8px 30px;display:flex;justify-content:space-between;gap:16px;line-height:1.4}
+.path li::before{content:"";position:absolute;left:4px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--mark)}
+.path li::after{content:"";position:absolute;left:8px;top:20px;height:100%;width:1.5px;background:var(--mark)}
+.path li:nth-last-child(2)::after{height:calc(100% - 13px)}
+.path .held{margin-top:9px;padding-top:13px;border-top:2px solid var(--ink);font-weight:600}
+.path .held::before,.path .held::after{display:none}
+.path span:last-child{color:var(--dim);font-weight:400;font-size:15px;white-space:nowrap}
+/* tree */
+.tree{font:400 15px/1.4 "IBM Plex Mono",Consolas,monospace;list-style:none;padding:0}
+.tree li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tree li:last-child{border:0}
+.tree i{font-style:normal;color:var(--dim);white-space:pre}
+.tree .v{white-space:nowrap}
+/* time bars */
+.gantt{display:grid;gap:20px}
+.gantt p{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin-bottom:7px;line-height:1.35}
+.gantt p span{color:var(--dim);font-size:15px;white-space:nowrap}
+.gantt div>div{height:8px;background:var(--fill);border-radius:2px;position:relative}
+.gantt b{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--mark)}
+.gantt .b{background:var(--ink)}
+.axis{display:flex;justify-content:space-between;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums;margin-top:-6px}
+/* threads */
+.thr{display:grid;gap:26px}.thr p{font-weight:500;font-size:16px;margin-bottom:9px}
+.thr svg{display:block;width:100%;height:auto}
+/* code */
+.code{font:400 15px/1.75 "IBM Plex Mono",Consolas,monospace;background:var(--fill);border-radius:7px;padding:16px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.code del{display:block;text-decoration:none;color:var(--mark)}.code ins{display:block;text-decoration:none;color:var(--ok)}
+.end{gap:0;grid-template-columns:1fr;align-content:center;justify-items:start}
+/* article */
+.read{position:fixed;inset:0;z-index:5;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.read.open{opacity:1;visibility:visible}
+.back{position:sticky;top:0;z-index:1;background:var(--bg);height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 48px 0;display:flex;align-items:center}
+.back button{min-height:44px;font-size:15px}
+article{max-width:760px;margin:auto;padding:36px 32px 96px}
+article h1{font-size:44px;line-height:1.12}
+article h2{font-size:24px;line-height:1.25;margin:56px 0 14px}
+article ul{padding-left:20px}article ul:not(.path):not(.tree) li{margin:7px 0}
+.qa{margin-top:28px;display:grid;gap:16px}.qa dt{font-weight:600}.qa dd{margin:2px 0 0;max-width:64ch}
+article .fig{margin:44px 0 0;max-width:520px}
+.steps{border-top:1px solid var(--line)}
+.steps>div{display:grid;grid-template-columns:170px 1fr;gap:24px;padding:18px 0;border-bottom:1px solid var(--line)}
+.steps h3{font-size:17px;font-weight:600;line-height:1.4}
+.steps p+p{margin-top:8px}
+.time{display:grid;grid-template-columns:170px 1fr;gap:9px 24px}.time dt{font-variant-numeric:tabular-nums;font-weight:500}.time dd{margin:0}
+table{border-collapse:collapse;width:100%;font-size:16px;margin-top:18px;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--dim)}th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:860px){
+ .bar{padding-inline:22px}.back{padding-inline:22px}
+ .story{grid-template-columns:1fr;gap:30px;padding:calc(72px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));align-content:space-between}
+ .text{display:contents}.head{order:1}.fig{order:2}.more{order:3;margin:0;width:100%;text-align:center}
+ .kind{margin-bottom:10px}h2{font-size:30px;line-height:1.16}.sum{font-size:17px;margin-top:12px}.do{display:none}
+ .story .fig figcaption{display:none}
+ .path li{padding-block:6px}.path li::before{top:13px}.path li::after{top:18px}
+ .end{gap:28px;align-content:center;justify-items:stretch}
+ article{padding:20px 22px 72px}article h1{font-size:32px}article h2{font-size:22px;margin-top:44px}
+ .steps>div{grid-template-columns:1fr;gap:4px}.time{grid-template-columns:112px 1fr;gap:9px 14px}
+}
+@media(max-width:860px) and (max-height:720px){.story{gap:20px}h2{font-size:25px}.sum{font-size:16px;line-height:1.42}.path li{padding-block:3px;font-size:15px}.path li::before{top:10px}.path li::after{top:15px}.tree li{padding:7px 0}.thr,.gantt{gap:14px}}
+@media(prefers-reduced-motion:reduce){.read{transition:none}}
+</style>
+</head>
+<body>
+<div class="bar"><span>Tuesday, 29 December</span><span id="pos">1 of 5</span></div>
+<main class="feed" id="feed" tabindex="0" aria-label="Today’s stories"></main>
+<div class="read" id="read" role="dialog" aria-modal="true" aria-label="Breakdown" tabindex="-1"></div>
+<script>
+const S=[
+{k:'breach',kind:'Breach',level:'Plan for it',h:'One fake job interview got through seven layers',say:'Check that nobody can release your code without a review.',trust:'Confirmed in 1Password’s own report, 17 December',
+ what:'An attacker reached a 1Password production service and downloaded account records for some US users.',me:'Directly, only if 1Password contacted you. But your release process may have the same gaps.',act:'Require a review before any code can be tagged and released.',
+ mt:'Follow the attacker, layer by layer',ml:'Seven layers were crossed in five days. The eighth held, because the servers never had the keys to open it.',
+ L:['A developer','Personal computer','Work laptop','GitHub','Release pipeline','Production service','Database','Encrypted vaults'],
+ P:[[0,'Tricked','bad','The interview was fake','On 14 November, someone posing as a recruiter gave a developer a live coding challenge. The code contained malware.'],
+ [1,'Malware ran','bad','It ran on a personal computer','The developer did the challenge on their own machine, outside the company’s control.'],
+ [2,'Reached by SSH','bad','It jumped to a work laptop','The attacker used a remote SSH connection to move to the developer’s Linux work laptop, then took a GitHub token from it.','Remote access was against policy, but nothing technical blocked it. The laptop also lacked some security tools.','Incoming remote access is now blocked by a technical control.'],
+ [3,'Code copied','bad','The token opened GitHub','On 17 November, the attacker used the token to download private source code.','A stolen token was enough. The report doesn’t say how long it was valid.','Every credential the attacker touched was replaced or revoked.'],
+ [4,'No review','bad','Unreviewed code was released','On 19 November, the attacker pushed code and tagged it as a release. Automation did the rest.','A release tag didn’t need an approved pull request, and unreviewed branches could read repository secrets.','Changes now need approval before they can be merged and tagged.'],
+ [5,'Live, 24 min','bad','It went live in production','The malicious code ran inside one backend service. It was rolled back 24 minutes after going live.'],
+ [6,'Rows taken','bad','Rows left the database','The service was used to download some rows from two tables: names, emails, account details and sign-in metadata.'],
+ [7,'Held','ok','The vaults stayed shut','1Password found no evidence that vault data was accessed. Vaults are encrypted with keys made from the user’s password and Secret Key, which its servers never have. If your servers can’t decrypt data, someone who breaks into them can’t either.']],
+ time:[['14 Nov','Fake interview'],['14 to 17 Nov','GitHub token stolen'],['17 Nov','Source code downloaded'],['19 Nov','Malicious release, data taken, rolled back'],['26 Nov','Last sign of an access attempt'],['17 Dec','Full report published']],
+ ct:'Does your team have the same gaps?',check:['A release tag needs an approved pull request','Unreviewed branches can’t read secrets','Release tokens are short-lived and limited to one repository','Remote access to work laptops is blocked, not just forbidden','Coding tests from strangers run in a throwaway machine'],
+ yes:['How the attacker moved, step by step','Which kinds of data were taken','Other regions, such as Canada and Europe, were not affected'],no:['How many users were affected','How it was detected, which this report doesn’t say','The outside review by CrowdStrike is still running'],
+ src:[['1Password: root cause and fixes','https://1password.com/blog/security-incident-root-cause-remediation-nov-2026']]},
+
+{k:'pkg',kind:'Vulnerability',level:'Act now',h:'npm install could have stolen your keys',say:'Check your lockfile for 11 bad versions, starting with keyv 6.0.0.',trust:'Confirmed by Snyk, Datadog and Singapore’s cyber agency',
+ what:'On 4 August, malicious versions of keyv and related packages were published to npm.',me:'Yes, if one was ever installed on your laptop or build server. They often arrive through other packages.',act:'Check your project. If you find a bad version, treat that machine as compromised.',
+ mt:'How it travelled from one repo to your laptop',ml:'You didn’t have to import or run the package. Installing it was enough.',
+ L:['keyv on GitHub','Release workflow','npm registry','npm install','Your machine','More packages'],
+ P:[[0,'Code planted','bad','Malicious code entered the source','At 09:02 UTC, a commit on a copy of the project added a hidden loader. Minutes later it was on the main branch. Nobody has confirmed how the attacker got access.'],
+ [1,'Signed as genuine','bad','The real workflow built it','The project’s own release system built and signed the package, so its proof of origin was real.','A signature proves where a package was built. It doesn’t prove the code is safe.'],
+ [2,'Published','bad','It appeared on npm','keyv 6.0.0 went live at 09:35 UTC. Ten more related releases followed within an hour.'],
+ [3,'Script ran','bad','Installing it ran the code','A preinstall script started the malware before anything was imported.','A clean import doesn’t help. The code runs before your app does.','Turn install scripts off, and allow only the few you need.'],
+ [4,'Secrets read','bad','It searched for keys','It looked for GitHub and npm tokens, SSH keys, cloud credentials, environment variables and more.'],
+ [5,'Spread','bad','Stolen tokens spread it further','The worm used stolen npm tokens to publish infected versions of other packages. Singapore’s agency counts over 1,300 versions in the whole campaign.']],
+ time:[['09:02 UTC','First malicious commit'],['09:35','keyv 6.0.0 published'],['09:49','First public issue reports'],['10:09 to 10:28','Ten more bad releases'],['10:39','npm starts removing them']],
+ ct:'Check your project',code:'npm ls keyv flat-cache file-entry-cache cacheable cacheable-request cache-manager ecto @cacheable/memory @cacheable/net @cacheable/node-cache @cacheable/utils',
+ table:[['keyv','6.0.0','5.6.0'],['flat-cache','6.1.24','6.1.23'],['file-entry-cache','11.1.6','11.1.5'],['cacheable','2.5.1','2.5.0'],['cacheable-request','13.0.20','13.0.19'],['cache-manager','7.2.10','7.2.9'],['ecto','5.0.1','5.0.0'],['@cacheable/memory','2.2.1','2.2.0'],['@cacheable/net','2.1.1','2.1.0'],['@cacheable/node-cache','3.1.2','3.1.1'],['@cacheable/utils','2.5.1','2.5.0']],
+ check:['Compare the results with the bad versions above','If one was installed, disconnect that machine','Find and disable “gh-token-monitor” before you revoke GitHub tokens, because revoking may trigger it','Replace every key that machine could reach, working from a clean one'],
+ yes:['The 11 core releases and their versions','The code ran through a preinstall script'],no:['How the attacker first got in','How many machines were affected','The full list of packages: sources give different counts'],
+ src:[['Snyk: inside the compromise','https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/'],['Datadog Security Labs: technical analysis','https://securitylabs.datadoghq.com/articles/npm-worm-compromises-popular-npm-packages/'],['Cyber Security Agency of Singapore','https://www.csa.gov.sg/alerts-and-advisories/advisories/ad-2026-009/']]},
+
+{k:'board',kind:'Outage',level:'Plan for it',h:'A security scan broke Azure and grounded flights',say:'List what fails in your app if its storage goes away for a night.',trust:'Cause confirmed by Microsoft. Flight count from news reports.',
+ what:'Microsoft’s own security scan knocked storage servers offline across 57 regions. IndiGo cancelled at least 280 flights.',me:'Only if you, or a service you rely on, use Azure Storage.',act:'Find your hidden dependencies, and decide how you’d work without them.',
+ mt:'How one small agent reached an airport',ml:'Start at the bottom. The failure climbed through every layer that trusted the one below it.',
+ L:['Passengers','IndiGo’s systems','Azure services','Storage servers','Host Agent','Security scan'],
+ P:[[5,'Triggered it','bad','An authorised scan started it','Microsoft ran an internal security scan. It hit a bug that had been in the software since it was first written.','The scan wasn’t treated as a software change, so it skipped the usual slow, region-by-region rollout.','Security scans now roll out gradually too.'],
+ [4,'Crashed','bad','The Host Agent crashed','This small program runs on every server and reports whether it is healthy. On some servers, it stopped.','','The permanent fix is expected in April 2027.'],
+ [3,'Taken offline','bad','The servers were pulled offline','Without a health report, Azure took those servers offline by design. No more than 10% of storage servers in any region were hit, and no data was lost.'],
+ [2,'Lost their disks','bad','Other services fell with it','Virtual machines lost their disks. SQL Database, Key Vault, App Service and others failed too, because they depend on storage.'],
+ [1,'Went down','bad','IndiGo’s systems failed','IndiGo blamed a global Microsoft outage and said it was working with its reservation provider. Which Azure service it depended on isn’t public.'],
+ [0,'280+ cancelled','bad','Airports went manual','At Pune, staff wrote boarding passes by hand from 12:50 am. The airline’s website showed at least 280 cancellations that morning.']],
+ time:[['10:50 pm','Storage servers begin failing'],['11:55 pm','The scan ends, but servers keep crashing'],['12:45 am','Microsoft suspects the Host Agent'],['1:41 am','A working fix is tested'],['6:55 am','IndiGo says its systems are back'],['10:00 am','Over 99.9% of data is reachable'],['5:25 pm','Everything is restored']],tn:'Indian time, 13 to 14 December',
+ ct:'Would your app survive this?',check:['You know which cloud services your providers depend on','Your app shows something useful when storage is down','Critical work has a manual or offline fallback','Scans and scripts roll out as carefully as code'],
+ yes:['The trigger, the bug and the recovery times','It was not a cyberattack'],no:['Which Azure service took IndiGo down','The final number of cancelled flights','Early reports blamed a bad update. Microsoft’s later report says it was the scan.'],
+ src:[['Microsoft: Azure status history (YG6T-SK8)','https://azure.status.microsoft/en-us/status/history/'],['The Federal: IndiGo disruption','https://thefederal.com/category/business/indigo-hit-by-microsoft-azure-glitch-flights-delayed-cancelled-266088']]},
+
+{k:'gil',kind:'Language update',level:'Good to know',h:'Python can now run without its big lock',say:'Nothing to do today. Try it if your code uses heavy threading.',trust:'Confirmed in Python’s own documentation',
+ what:'A Python build without the GIL is officially supported. It’s optional, and the normal build still has the lock.',me:'Not unless you install the free-threaded build.',act:'Nothing yet. For CPU-heavy threads, test it on a side project.',
+ mt:'What changes inside Python',ml:'The GIL is a single lock that lets one thread run Python code at a time. Removing it means its job has to be done elsewhere.',
+ L:['Your threads','The GIL','Dicts, lists, sets','Memory counting','C extensions'],
+ P:[[0,'Waiting in turn','info','Four threads, one turn','In normal Python, threads take turns. Four CPU-heavy threads finish no faster than one.'],
+ [1,'Removed','ok','The big lock goes away','In the free-threaded build, threads can run Python code at the same time on different CPU cores.'],
+ [2,'Own small locks','info','Each object protects itself','Built-in types now use their own internal locks. For your own shared data, still use threading.Lock.'],
+ [3,'Two paths','info','Counting references gets smarter','Python uses a fast path when a thread owns an object, and a slower one when others do. That adds about 1% to 8% to single-threaded code, depending on the system.'],
+ [4,'Can undo it','bad','One old extension can bring it back','If you import a C extension that isn’t marked as ready, Python may switch the GIL back on and print a warning.','You could think you’re running without the GIL when you aren’t.','Check it while your program is running, as shown below.']],
+ time:[['Python 3.13','Experimental build'],['Python 3.14','Officially supported, still optional'],['Not decided','Becomes the default']],
+ ct:'Check whether the GIL is really off',code:'import sys\nprint(sys._is_gil_enabled())  # False means it is off',
+ check:['Your C extensions support free threading','Shared data has its own locks','Threads don’t share the same iterator','You measured memory use, which is usually higher'],
+ yes:['The build is supported but optional','The normal build still has the GIL'],no:['When, or whether, it becomes the default'],
+ src:[['Python docs: free threading','https://docs.python.org/3/howto/free-threading-python.html'],['PEP 779','https://peps.python.org/pep-0779/']]},
+
+{k:'roll',kind:'AI launch',level:'Good to know',h:'GPT-6.3 Astra is out. Two old settings are gone.',say:'Before switching, remove Pro mode and Ultrafast from your requests.',trust:'Confirmed in OpenAI’s documentation',
+ what:'OpenAI released GPT-6.3 Astra at the same price as 6.2: $8 in and $40 out per million tokens.',me:'Only if your app calls OpenAI’s API.',act:'Change the model name, fix two settings, and run your own tests.',
+ mt:'Where it touches your code',ml:'For most apps it’s one line. For two groups, the old settings no longer work.',
+ L:['Your code','API request','GPT-6.3 Astra','Your agent’s actions'],
+ P:[[0,'One line','info','Change the model name','Swap gpt-6.2-astra for gpt-6.3-astra. OpenAI says most other settings can stay the same.'],
+ [1,'Two removed','bad','Check two settings','Pro mode and Ultrafast aren’t supported on this model.','','Remove mode “pro”, and change service_tier from “ultrafast” to “fast”.'],
+ [2,'Audio, video','info','What’s new in the model','It can take in audio and video directly, and OpenAI says the API is 25% faster. Its launch benchmarks compare it with rivals, not with 6.2.'],
+ [3,'Watch closely','bad','Agents may go further than asked','OpenAI says that in some tests it was more likely to continue past warnings or do more than the user asked.','This matters if your agent can delete, pay or deploy.','Keep a human approval step for risky actions.']],
+ time:[['Now','Available in the API as gpt-6.3-astra'],['No date yet','GPT-6.2 Astra shutdown: none found']],
+ ct:'The change in your code',diff:[['-','model: "gpt-6.2-astra"'],['+','model: "gpt-6.3-astra"'],['-','service_tier: "ultrafast"'],['+','service_tier: "fast"']],
+ check:['Your own test prompts still pass','Pro mode and Ultrafast are gone from your requests','Risky agent actions ask a human first'],
+ yes:['The price, model name and removed settings'],no:['Exact launch day: trackers say 11 December','Benchmark scores are OpenAI’s own and not independently checked here'],
+ src:[['OpenAI: introducing GPT-6.3 Astra','https://openai.com/index/introducing-gpt-6-3-astra/'],['OpenAI: migration guide','https://developers.openai.com/api/docs/guides/latest-model']]}
+];
+
+
+const F={
+breach:()=>{const d=['14 Nov','14 Nov','14 to 17 Nov','17 Nov','19 Nov','19 Nov','19 Nov'];return`<ol class="path">${S[0].L.map((l,i)=>i<7?`<li><span>${l}</span><span>${d[i]}</span></li>`:`<li class="held"><span>${l}</span><span>Not reached</span></li>`).join('')}</ol><figcaption>Each point is a layer the attacker got through. The vaults are encrypted with keys 1Password doesn’t have.</figcaption>`},
+pkg:()=>`<ul class="tree">${[['','your project',''],['└ ','a tool you use',''],['  └ ','file-entry-cache','11.1.6'],['    └ ','flat-cache','6.1.24'],['      └ ','keyv','6.0.0']].map(r=>`<li><span><i>${r[0]}</i>${r[1]}</span><span class="v mark">${r[2]}</span></li>`).join('')}</ul><figcaption>An example of how it could arrive. Versions in red are malicious, and you may never have installed them directly.</figcaption>`,
+board:()=>{const T=1115,b=(n,t,a,z,c='')=>`<div><p>${n}<span>${t}</span></p><div><b class="${c}" style="left:${a/T*100}%;width:${(z-a)/T*100}%"></b></div></div>`;return`<div class="gantt">${b('Scan still running','until 11:55 pm',0,65,'b')}${b('Azure storage disrupted','10:50 pm to 5:25 pm',0,1115)}${b('Boarding passes by hand, Pune','12:50 to 6:10 am',120,440)}<div class="axis"><span>10:50 pm</span><span>Indian time</span><span>5:25 pm</span></div></div><figcaption>The scan ended after an hour. Servers kept failing, and most data was reachable again by 10 am.</figcaption>`},
+gil:()=>{const row=f=>{let o='';for(let l=0;l<4;l++){o+=`<rect x="0" y="${l*20}" width="460" height="12" rx="2" fill="var(--fill)"/>`;for(let k=0;k<4;k++)o+=`<rect x="${(f?k:k*4+l)*28.75+1}" y="${l*20}" width="26.75" height="12" rx="2" fill="var(--ink)"/>`}return`<svg viewBox="0 0 460 72" role="img" aria-label="${f?'Four threads running at the same time':'Four threads taking turns'}">${o}</svg>`};return`<div class="thr"><div><p>With the lock</p>${row(0)}</div><div><p>Without it</p>${row(1)}</div></div><figcaption>Four CPU-heavy threads over time, simplified. Real programs gain less than this.</figcaption>`},
+roll:()=>`<div class="code">${S[4].diff.map(d=>d[0]==='-'?`<del>- ${d[1]}</del>`:`<ins>+ ${d[1]}</ins>`).join('')}</div><figcaption>Also remove Pro mode if you use it. OpenAI says most other settings can stay the same.</figcaption>`};
+const feed=document.getElementById('feed'),read=document.getElementById('read'),pos=document.getElementById('pos');
+const kind=s=>`<p class="kind">${s.kind}<span class="dim">, </span><span class="${s.level==='Act now'?'mark':'dim'}">${s.level.toLowerCase()}</span></p>`;
+feed.innerHTML=S.map((s,i)=>`<section class="story" data-i="${i}"><div class="text"><div class="head">${kind(s)}<h2>${s.h}</h2><p class="sum">${s.what}</p><p class="do">${s.act}</p></div><button class="more" data-open="${i}">Read the breakdown</button></div><figure class="fig">${F[s.k]()}</figure></section>`).join('')+`<section class="story end" data-i="5"><div class="head"><h2>That’s everything for today.</h2><p class="sum">Five stories. Only the npm one needs you to act now.</p></div><button class="more" data-top>Back to the top</button></section>`;
+const li=a=>a.map(x=>`<li>${x}</li>`).join('');
+function show(i){const s=S[i];read.innerHTML=`<div class="back"><button data-back>Back to today</button></div><article>${kind(s)}<h1>${s.h}</h1><dl class="qa"><div><dt>What happened</dt><dd>${s.what}</dd></div><div><dt>Does it affect me?</dt><dd>${s.me}</dd></div><div><dt>What should I do?</dt><dd>${s.act}</dd></div></dl><figure class="fig">${F[s.k]()}</figure>
+<h2>${s.k==='gil'||s.k==='roll'?'What changes':'How it happened'}</h2><div class="steps">${s.P.map(p=>`<div><h3>${s.L[p[0]]}</h3><div><p>${p[4]}</p>${p[5]?`<p class="dim">${p[5]}</p>`:''}${p[6]?`<p><strong style="font-weight:600">${s.k==='breach'||s.k==='board'?'Since then:':'What to do:'}</strong> ${p[6]}</p>`:''}</div></div>`).join('')}</div>
+<h2>Check your own setup</h2>${s.code?`<div class="code">${s.code}</div>`:''}${s.table?`<table><thead><tr><th>Package</th><th>Malicious</th><th>Safe</th></tr></thead><tbody>${s.table.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`:''}<ul style="margin-top:14px">${li(s.check)}</ul>
+<h2>Timeline</h2>${s.tn?`<p class="dim" style="margin-bottom:12px">${s.tn}</p>`:''}<dl class="time">${s.time.map(t=>`<dt>${t[0]}</dt><dd>${t[1]}</dd>`).join('')}</dl>
+<h2>Still unclear</h2><ul>${li(s.no)}</ul><h2>Sources</h2><p class="dim">${s.trust}</p><ul style="margin-top:8px">${li(s.src.map(x=>`<a href="${x[1]}" target="_blank" rel="noreferrer">${x[0]}</a>`))}</ul></article>`;
+read.scrollTop=0;read.classList.add('open');feed.inert=true;read.focus({preventScroll:true})}
+let from;const hide=()=>{read.classList.remove('open');feed.inert=false;from?.focus({preventScroll:true})};
+addEventListener('popstate',()=>read.classList.contains('open')&&hide());
+document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){from=o;history.pushState({r:1},'');show(+o.dataset.open)}if(e.target.closest('[data-back]'))history.back();if(e.target.closest('[data-top]'))feed.scrollTo({top:0})});
+addEventListener('keydown',e=>{if(read.classList.contains('open')){if(e.key==='Escape')history.back();return}const d={ArrowDown:1,PageDown:1,ArrowUp:-1,PageUp:-1}[e.key];if(d){e.preventDefault();const a=[...feed.children],n=a.findIndex(x=>x.getBoundingClientRect().top>-9);a[Math.max(0,Math.min(a.length-1,n+d))].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+const io=new IntersectionObserver(x=>x.forEach(e=>{if(e.isIntersecting){const i=+e.target.dataset.i;pos.textContent=i<5?`${i+1} of 5`:''}}),{root:feed,threshold:.55});[...feed.children].forEach(x=>io.observe(x));
+</script>
+</body>
+</html>

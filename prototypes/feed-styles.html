@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three ways a story could look</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--act:#B0123B;--plan:#F4B90A;--know:#0A5A78;--ink:#14222B;--page:#DDE4E8;--paper:#F7FAFB}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font:400 16px/1.45 "Schibsted Grotesk","Segoe UI",sans-serif;padding:32px 24px 56px}
+header{max-width:62ch;margin:0 auto 32px}
+h1{font-size:30px;line-height:1.15;font-weight:900;letter-spacing:-.02em;margin-bottom:8px}
+.key{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-weight:500}
+.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-2px;background:var(--c)}
+main{display:flex;flex-wrap:wrap;justify-content:center;gap:40px}
+.col{width:320px}
+.col h2{font-size:20px;font-weight:700}
+.col>p{min-height:70px;margin-bottom:12px}
+.phone{position:relative;height:610px;border-radius:36px;overflow:hidden;border:9px solid var(--ink);background:var(--paper)}
+.feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+.feed::-webkit-scrollbar{display:none}
+.story{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;padding:26px 22px 22px;background:var(--bg);color:var(--fg)}
+.act{--bg:var(--act);--fg:#fff;--c:var(--act)}
+.plan{--bg:var(--plan);--fg:var(--ink);--c:var(--plan)}
+.know{--bg:var(--know);--fg:#fff;--c:var(--know)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;text-align:left}
+:focus-visible{outline:3px solid #fff;outline-offset:-5px;box-shadow:inset 0 0 0 8px var(--ink)}
+.level{font-weight:700}
+.trust{font-size:14px}
+.more{margin-top:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px;padding:6px 0}
+/* A */
+.a h3{font-size:39px;line-height:1.02;font-weight:900;letter-spacing:-.035em;margin:auto 0 18px}
+.a .do{font-size:17px;font-weight:500}
+.a .trust{margin-top:12px}
+/* B */
+.b .story{background:var(--paper);color:var(--ink)}
+.b h3{font-size:23px;line-height:1.15;font-weight:700;letter-spacing:-.015em;margin:6px 0 18px}
+.b .level::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:7px;vertical-align:-2px;background:var(--c)}
+.chain{list-style:none;padding:0;flex:1;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.chain li{position:relative;padding:13px 15px;border-radius:12px;background:#E3EBEF;font-weight:500;line-height:1.3}
+.chain li:not(:last-child)::after{content:"";position:absolute;left:26px;top:100%;width:5px;height:200px;background:var(--c);z-index:0}
+.chain li{z-index:1}.chain{overflow:hidden}
+.chain li:last-child{background:var(--bg);color:var(--fg);font-weight:700;z-index:2}
+/* C */
+.bars{display:flex;gap:5px;margin-bottom:20px}
+.bars i{flex:1;height:5px;border-radius:3px;background:currentColor;opacity:.3}
+.bars i.on{opacity:1}
+.c h3{font-size:19px;line-height:1.2;font-weight:700}
+.c .q{margin-top:auto;font-size:17px;font-weight:500}
+.c .ans{font-size:28px;line-height:1.14;font-weight:700;letter-spacing:-.02em;margin:8px 0 auto}
+.nav{display:flex;justify-content:space-between;font-weight:700}
+.nav button{padding:10px 0}.nav button:disabled{opacity:.35;cursor:default}
+/* sheet */
+.sheet{position:absolute;inset:70px 0 0;background:var(--paper);color:var(--ink);border-radius:24px 24px 0 0;padding:22px;overflow:auto;transform:translateY(105%);visibility:hidden;transition:transform .28s ease,visibility .28s;z-index:5}
+.sheet.open{transform:none;visibility:visible}
+.sheet h4{font-size:21px;line-height:1.15;margin-bottom:14px}
+.sheet h5{font-size:16px;margin:14px 0 4px}
+.sheet ul{padding-left:18px}
+.sheet button{font-weight:700;padding:14px 0;text-decoration:underline;text-underline-offset:4px}
+.sheet :focus-visible{outline-color:var(--ink);box-shadow:none}
+.pick{display:block;width:100%;margin-top:14px;padding:13px;border:2px solid var(--ink);border-radius:12px;text-align:center;font-weight:700}
+.pick.sel{background:var(--ink);color:#fff}
+.pick:focus-visible{outline-color:var(--ink);outline-offset:3px;box-shadow:none}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Which story style would you open every morning?</h1>
+<p>Scroll inside each phone to move between stories. All three show the same four sample stories from recent months.</p>
+<div class="key"><span class="act">Act now</span><span class="plan">Plan for it</span><span class="know">Good to know</span></div>
+</header>
+<main id="main"></main>
+<script>
+const S=[
+{l:'act',n:'Act now',h:'A popular npm package, keyv, shipped with malware',t:'Confirmed by Singapore’s cyber agency',
+ chain:['Attackers publish bad versions of keyv and related packages','A hidden script runs during npm install','Over 1,300 package versions are affected','Check your lockfile for keyv 6.0.0'],
+ what:'Bad versions of keyv and related packages ran hidden code during npm install.',me:'Yes, if you installed keyv 6.0.0 or flat-cache 6.1.24. They often arrive through other packages.',do:'Check your lockfile. If you find one, treat that machine’s passwords and keys as exposed.',
+ yes:['Over 1,300 package versions were listed as compromised','The code ran through a preinstall script'],no:['Whether every affected package has been found']},
+{l:'plan',n:'Plan for it',h:'An Azure failure grounded 260+ IndiGo flights',t:'Cause confirmed by Microsoft, final report pending',
+ chain:['A server agent in Azure Storage starts failing','Storage servers stop answering requests','IndiGo’s check-in and booking go down','More than 260 flights are cancelled'],
+ what:'Azure Storage servers stopped answering, and IndiGo’s check-in and booking went down.',me:'Only if your app, or a service you rely on, uses Azure Storage.',do:'List what stops working in your app if its storage goes offline for a few hours.',
+ yes:['Microsoft says it was not a cyberattack','The failing part was the Host Agent on storage servers'],no:['The full root cause','The exact number of cancelled flights']},
+{l:'know',n:'Good to know',h:'Python has not removed the GIL',t:'Confirmed in Python’s own proposal, PEP 779',
+ chain:['A build without the GIL is now officially supported','It is a separate, optional install','The normal Python build still has the GIL','Your code runs exactly as before'],
+ what:'Python officially supports a build without the GIL, but the normal build still has it.',me:'Not unless you choose the new build.',do:'Nothing today. If you use heavy threading, try it on a test project.',
+ yes:['The new build is supported but optional','Single-threaded code runs about 10% slower on it'],no:['When, or whether, it becomes the default']},
+{l:'know',n:'Good to know',h:'OpenAI replaces GPT-6.2 Astra with GPT-6.3',t:'Reported, not yet checked with OpenAI',
+ chain:['GPT-6.3 Astra is reported live from 11 December','It takes over from GPT-6.2 Astra','The price is reported as unchanged','Test your prompts before you switch'],
+ what:'GPT-6.3 Astra reportedly took over from GPT-6.2 Astra on 11 December.',me:'Only if your app calls OpenAI’s API.',do:'Run your own test prompts on it before you switch.',
+ yes:['Nothing yet: we are waiting for the official page'],no:['The launch date and price','Requests above 272,000 tokens may cost more']}];
+const more='<button class="more" data-more>Read the full breakdown</button>';
+const V=[
+['a','A. Poster','One big headline and what to do about it. Fastest to swipe through.',s=>`<p class="level">${s.n}</p><h3>${s.h}</h3><p class="do">${s.do}</p><p class="trust">${s.t}</p>${more}`],
+['b','B. Chain','Shows how one thing led to the next. You understand the story without reading an article.',s=>`<p class="level">${s.n}</p><h3>${s.h}</h3><ol class="chain">${s.chain.map(c=>`<li>${c}</li>`).join('')}</ol><p class="trust" style="margin-top:12px">${s.t}</p>${more}`],
+['c','C. Steps','Scroll down for the next story. Press Next to go deeper into this one.',s=>`<div class="bars"><i class="on"></i><i></i><i></i></div><p class="level">${s.n}</p><h3>${s.h}</h3><p class="q"></p><p class="ans"></p><p class="trust">${s.t}</p><div class="nav"><button data-d="-1">Back</button><button data-d="1">Next</button></div>`]];
+const main=document.getElementById('main');
+V.forEach(([k,n,d,f])=>{
+ const c=document.createElement('section');c.className='col '+k;
+ c.innerHTML=`<h2>${n}</h2><p>${d}</p><div class="phone"><div class="feed" tabindex="0" aria-label="Stories, style ${n}">${S.map((s,i)=>`<article class="story ${s.l}" data-i="${i}">${f(s)}</article>`).join('')}</div><div class="sheet" role="dialog" aria-label="Full breakdown"></div></div><button class="pick" data-choice="${k}" aria-pressed="false">Choose ${n[0]}</button>`;
+ main.append(c);
+ const sh=c.querySelector('.sheet');let last;
+ const open=(i,b)=>{const s=S[i];last=b;sh.innerHTML=`<h4>${s.h}</h4><h5>What happened</h5><p>${s.what}</p><h5>Does it affect me?</h5><p>${s.me}</p><h5>What should I do?</h5><p>${s.do}</p><h5>Confirmed</h5><ul>${s.yes.map(x=>`<li>${x}</li>`).join('')}</ul><h5>Still unclear</h5><ul>${s.no.map(x=>`<li>${x}</li>`).join('')}</ul><button>Close breakdown</button>`;sh.scrollTop=0;sh.classList.add('open');const x=sh.querySelector('button');x.onclick=close;x.focus({preventScroll:true})};
+ const close=()=>{sh.classList.remove('open');last&&last.focus({preventScroll:true})};
+ c.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ c.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>open(b.closest('.story').dataset.i,b));
+ if(k==='c')c.querySelectorAll('.story').forEach(el=>{const s=S[el.dataset.i],P=[['What happened?',s.what],['Does it affect me?',s.me],['What should I do?',s.do]];let p=0;const [bk,nx]=el.querySelectorAll('.nav button');
+  const draw=()=>{el.querySelector('.q').textContent=P[p][0];el.querySelector('.ans').textContent=P[p][1];el.querySelectorAll('.bars i').forEach((b,j)=>b.classList.toggle('on',j<=p));bk.disabled=p===0;nx.textContent=p===2?'Full breakdown':'Next'};
+  bk.onclick=()=>{p--;draw()};nx.onclick=()=>{if(p===2)open(el.dataset.i,nx);else{p++;draw()}};draw()});
+ c.querySelector('.pick').addEventListener('click',e=>{document.querySelectorAll('.pick').forEach(b=>{const on=b===e.currentTarget;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);b.textContent=(on?'Chosen: ':'Choose ')+b.dataset.choice.toUpperCase()})});
+});
+</script>
+</body>
+</html>

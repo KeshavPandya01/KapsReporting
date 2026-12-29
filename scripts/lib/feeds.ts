@@ -1,0 +1,75 @@
+import { XMLParser } from 'fast-xml-parser'
+
+export type Item = { source: string; official: boolean; title: string; url: string; published: string; summary: string }
+type Raw = Omit<Item, 'source' | 'official'>
+
+const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', processEntities: true, htmlEntities: true })
+const list = <T>(x: T | T[] | undefined): T[] => (x === undefined ? [] : Array.isArray(x) ? x : [x])
+const str = (x: unknown): string =>
+  typeof x === 'object' && x !== null ? str((x as Record<string, unknown>)['#text'] ?? '') : String(x ?? '')
+
+export const plain = (html: string, max = 400): string => {
+  const t = html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ').trim()
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t
+}
+
+export const iso = (when: unknown): string => {
+  const d = new Date(str(when))
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString()
+}
+
+/** RSS and Atom, reduced to the same shape. */
+export function parseFeed(body: string): Raw[] {
+  const doc = xml.parse(body)
+  if (doc.rss?.channel) {
+    return list<Record<string, unknown>>(doc.rss.channel.item).map((i) => ({
+      title: plain(str(i.title)), url: str(i.link) || str(i.guid),
+      published: iso(i.pubDate ?? i['dc:date']), summary: plain(str(i.description)),
+    }))
+  }
+  if (doc.feed) {
+    return list<Record<string, unknown>>(doc.feed.entry).map((e) => {
+      const links = list(e.link as Record<string, string> | Record<string, string>[])
+      return {
+        title: plain(str(e.title)), url: (links.find((l) => l['@rel'] === 'alternate') ?? links[0])?.['@href'] ?? str(e.id),
+        published: iso(e.published ?? e.updated), summary: plain(str(e.summary ?? e.content)),
+      }
+    })
+  }
+  throw new Error('not an RSS or Atom feed')
+}
+
+export function parseAdvisories(body: string): Raw[] {
+  return (JSON.parse(body) as Record<string, any>[]).map((a) => {
+    const pkgs = [...new Set(list(a.vulnerabilities).map((v: any) => `${v.package?.ecosystem} ${v.package?.name}`))]
+    return { title: `${a.severity}: ${a.summary}`, url: a.html_url, published: iso(a.published_at), summary: plain(`${pkgs.join(', ')}. ${a.description ?? ''}`) }
+  })
+}
+
+export function parseKev(body: string): Raw[] {
+  return (JSON.parse(body).vulnerabilities as Record<string, string>[]).map((v) => ({
+    title: `Exploited in the wild: ${v.vulnerabilityName}`, url: `https://nvd.nist.gov/vuln/detail/${v.cveID}`,
+    // The catalogue gives a day, not a time. Use the end of it, so nothing added today is missed.
+    published: iso(`${v.dateAdded}T23:59:59Z`), summary: plain(v.shortDescription ?? ''),
+  }))
+}
+
+export function parseHackerNews(body: string): Raw[] {
+  return (JSON.parse(body).hits as Record<string, any>[]).map((h) => {
+    const talk = `https://news.ycombinator.com/item?id=${h.objectID}`
+    return { title: h.title, url: h.url || talk, published: iso(h.created_at), summary: `${h.points} points. Discussion: ${talk}` }
+  })
+}
+
+/** Keeps items from the window, newest first, one per address. Drops undated items and maintenance planned for later days. */
+export function recent(items: Item[], now: Date, hours: number): Item[] {
+  const from = now.getTime() - hours * 3_600_000
+  const until = now.getTime() + 24 * 3_600_000 // the exploited list dates items to the end of the day
+  const seen = new Set<string>()
+  return items
+    .filter((i) => i.published && Date.parse(i.published) >= from && Date.parse(i.published) <= until && /^https?:\/\//.test(i.url))
+    .sort((a, b) => b.published.localeCompare(a.published))
+    .filter((i) => { const k = i.url.replace(/[?#].*$/, (q) => (q.startsWith('?id=') ? q : '')).replace(/\/$/, ''); return !seen.has(k) && !!seen.add(k) })
+}

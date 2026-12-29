@@ -1,0 +1,730 @@
+{
+  "date": "2026-12-29",
+  "sample": true,
+  "stories": [
+    {
+      "id": "1password-breach",
+      "kind": "Breach",
+      "urgency": "plan",
+      "icons": [
+        "1password",
+        "github"
+      ],
+      "headline": "One fake job interview got through seven layers",
+      "summary": "An attacker reached a 1Password production service and downloaded account records for some US users.",
+      "affects": "Directly, only if 1Password contacted you. But your release process may have the same gaps.",
+      "action": "Require a review before any code can be tagged and released.",
+      "trust": "Confirmed in 1Password’s own report, 17 December",
+      "figure": {
+        "type": "path",
+        "caption": "Each point is a layer the attacker got through. The vaults are encrypted with keys 1Password doesn’t have.",
+        "items": [
+          {
+            "label": "A developer",
+            "note": "14 Nov",
+            "icon": "person"
+          },
+          {
+            "label": "Personal computer",
+            "note": "14 Nov",
+            "icon": "computer"
+          },
+          {
+            "label": "Work laptop",
+            "note": "14 to 17 Nov",
+            "icon": "laptop"
+          },
+          {
+            "label": "GitHub",
+            "note": "17 Nov",
+            "icon": "github"
+          },
+          {
+            "label": "Release pipeline",
+            "note": "19 Nov",
+            "icon": "pipeline"
+          },
+          {
+            "label": "Production service",
+            "note": "19 Nov",
+            "icon": "server"
+          },
+          {
+            "label": "Database",
+            "note": "19 Nov",
+            "icon": "database"
+          },
+          {
+            "label": "Encrypted vaults",
+            "note": "Not reached",
+            "icon": "lock",
+            "held": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "A developer",
+          "body": "On 14 November, someone posing as a recruiter gave a developer a live coding challenge. The code contained malware."
+        },
+        {
+          "title": "Personal computer",
+          "body": "The developer did the challenge on their own machine, outside the company’s control."
+        },
+        {
+          "title": "Work laptop",
+          "body": "The attacker used a remote SSH connection to move to the developer’s Linux work laptop, then took a GitHub token from it.",
+          "note": "Remote access was against policy, but nothing technical blocked it. The laptop also lacked some security tools.",
+          "next": {
+            "label": "Since then",
+            "body": "Incoming remote access is now blocked by a technical control."
+          }
+        },
+        {
+          "title": "GitHub",
+          "body": "On 17 November, the attacker used the token to download private source code.",
+          "note": "A stolen token was enough. The report doesn’t say how long it was valid.",
+          "next": {
+            "label": "Since then",
+            "body": "Every credential the attacker touched was replaced or revoked."
+          }
+        },
+        {
+          "title": "Release pipeline",
+          "body": "On 19 November, the attacker pushed code and tagged it as a release. Automation did the rest.",
+          "note": "A release tag didn’t need an approved pull request, and unreviewed branches could read repository secrets.",
+          "next": {
+            "label": "Since then",
+            "body": "Changes now need approval before they can be merged and tagged."
+          }
+        },
+        {
+          "title": "Production service",
+          "body": "The malicious code ran inside one backend service. It was rolled back 24 minutes after going live."
+        },
+        {
+          "title": "Database",
+          "body": "The service was used to download some rows from two tables: names, emails, account details and sign-in metadata."
+        },
+        {
+          "title": "Encrypted vaults",
+          "body": "1Password found no evidence that vault data was accessed. Vaults are encrypted with keys made from the user’s password and Secret Key, which its servers never have. If your servers can’t decrypt data, someone who breaks into them can’t either."
+        }
+      ],
+      "check": {
+        "list": [
+          "A release tag needs an approved pull request",
+          "Unreviewed branches can’t read secrets",
+          "Release tokens are short-lived and limited to one repository",
+          "Remote access to work laptops is blocked, not just forbidden",
+          "Coding tests from strangers run in a throwaway machine"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "14 Nov",
+            "what": "Fake interview"
+          },
+          {
+            "when": "14 to 17 Nov",
+            "what": "GitHub token stolen"
+          },
+          {
+            "when": "17 Nov",
+            "what": "Source code downloaded"
+          },
+          {
+            "when": "19 Nov",
+            "what": "Malicious release, data taken, rolled back"
+          },
+          {
+            "when": "26 Nov",
+            "what": "Last sign of an access attempt"
+          },
+          {
+            "when": "17 Dec",
+            "what": "Full report published"
+          }
+        ]
+      },
+      "unclear": [
+        "How many users were affected",
+        "How it was detected, which this report doesn’t say",
+        "The outside review by CrowdStrike is still running"
+      ],
+      "sources": [
+        {
+          "title": "1Password: root cause and fixes",
+          "url": "https://1password.com/blog/security-incident-root-cause-remediation-nov-2026"
+        }
+      ]
+    },
+    {
+      "id": "npm-keyv-attack",
+      "kind": "Vulnerability",
+      "urgency": "act-now",
+      "icons": [
+        "npm",
+        "nodejs"
+      ],
+      "headline": "npm install could have stolen your keys",
+      "summary": "On 4 August, malicious versions of keyv and related packages were published to npm.",
+      "affects": "Yes, if one was ever installed on your laptop or build server. They often arrive through other packages.",
+      "action": "Check your project. If you find a bad version, treat that machine as compromised.",
+      "trust": "Confirmed by Snyk, Datadog and Singapore’s cyber agency",
+      "figure": {
+        "type": "tree",
+        "caption": "An example of how it could arrive. Versions in red are malicious, and you may never have installed them directly.",
+        "items": [
+          {
+            "label": "your project",
+            "icon": "folder"
+          },
+          {
+            "label": "a tool you use",
+            "icon": "code"
+          },
+          {
+            "label": "file-entry-cache",
+            "icon": "package",
+            "bad": "11.1.6"
+          },
+          {
+            "label": "flat-cache",
+            "icon": "package",
+            "bad": "6.1.24"
+          },
+          {
+            "label": "keyv",
+            "icon": "package",
+            "bad": "6.0.0"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "keyv on GitHub",
+          "body": "At 09:02 UTC, a commit on a copy of the project added a hidden loader. Minutes later it was on the main branch. Nobody has confirmed how the attacker got access."
+        },
+        {
+          "title": "Release workflow",
+          "body": "The project’s own release system built and signed the package, so its proof of origin was real.",
+          "note": "A signature proves where a package was built. It doesn’t prove the code is safe."
+        },
+        {
+          "title": "npm registry",
+          "body": "keyv 6.0.0 went live at 09:35 UTC. Ten more related releases followed within an hour."
+        },
+        {
+          "title": "npm install",
+          "body": "A preinstall script started the malware before anything was imported.",
+          "note": "A clean import doesn’t help. The code runs before your app does.",
+          "next": {
+            "label": "What to do",
+            "body": "Turn install scripts off, and allow only the few you need."
+          }
+        },
+        {
+          "title": "Your machine",
+          "body": "It looked for GitHub and npm tokens, SSH keys, cloud credentials, environment variables and more."
+        },
+        {
+          "title": "More packages",
+          "body": "The worm used stolen npm tokens to publish infected versions of other packages. Singapore’s agency counts over 1,300 versions in the whole campaign."
+        }
+      ],
+      "check": {
+        "code": "npm ls keyv flat-cache file-entry-cache cacheable cacheable-request cache-manager ecto @cacheable/memory @cacheable/net @cacheable/node-cache @cacheable/utils",
+        "table": {
+          "head": [
+            "Package",
+            "Malicious",
+            "Safe"
+          ],
+          "rows": [
+            [
+              "keyv",
+              "6.0.0",
+              "5.6.0"
+            ],
+            [
+              "flat-cache",
+              "6.1.24",
+              "6.1.23"
+            ],
+            [
+              "file-entry-cache",
+              "11.1.6",
+              "11.1.5"
+            ],
+            [
+              "cacheable",
+              "2.5.1",
+              "2.5.0"
+            ],
+            [
+              "cacheable-request",
+              "13.0.20",
+              "13.0.19"
+            ],
+            [
+              "cache-manager",
+              "7.2.10",
+              "7.2.9"
+            ],
+            [
+              "ecto",
+              "5.0.1",
+              "5.0.0"
+            ],
+            [
+              "@cacheable/memory",
+              "2.2.1",
+              "2.2.0"
+            ],
+            [
+              "@cacheable/net",
+              "2.1.1",
+              "2.1.0"
+            ],
+            [
+              "@cacheable/node-cache",
+              "3.1.2",
+              "3.1.1"
+            ],
+            [
+              "@cacheable/utils",
+              "2.5.1",
+              "2.5.0"
+            ]
+          ]
+        },
+        "list": [
+          "Compare the results with the bad versions above",
+          "If one was installed, disconnect that machine",
+          "Find and disable “gh-token-monitor” before you revoke GitHub tokens, because revoking may trigger it",
+          "Replace every key that machine could reach, working from a clean one"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "09:02 UTC",
+            "what": "First malicious commit"
+          },
+          {
+            "when": "09:35",
+            "what": "keyv 6.0.0 published"
+          },
+          {
+            "when": "09:49",
+            "what": "First public issue reports"
+          },
+          {
+            "when": "10:09 to 10:28",
+            "what": "Ten more bad releases"
+          },
+          {
+            "when": "10:39",
+            "what": "npm starts removing them"
+          }
+        ]
+      },
+      "unclear": [
+        "How the attacker first got in",
+        "How many machines were affected",
+        "The full list of packages: sources give different counts"
+      ],
+      "sources": [
+        {
+          "title": "Snyk: inside the compromise",
+          "url": "https://snyk.io/blog/inside-keyv-npm-compromise-preinstall-malware-trusted-provenance-ide-hooks/"
+        },
+        {
+          "title": "Datadog Security Labs: technical analysis",
+          "url": "https://securitylabs.datadoghq.com/articles/npm-worm-compromises-popular-npm-packages/"
+        },
+        {
+          "title": "Cyber Security Agency of Singapore",
+          "url": "https://www.csa.gov.sg/alerts-and-advisories/advisories/ad-2026-009/"
+        }
+      ]
+    },
+    {
+      "id": "azure-storage-outage",
+      "kind": "Outage",
+      "urgency": "plan",
+      "icons": [
+        "azure",
+        "indigo"
+      ],
+      "headline": "A security scan broke Azure and grounded flights",
+      "summary": "Microsoft’s own security scan knocked storage servers offline across 57 regions. IndiGo cancelled at least 280 flights.",
+      "affects": "Only if you, or a service you rely on, use Azure Storage.",
+      "action": "Find your hidden dependencies, and decide how you’d work without them.",
+      "trust": "Cause confirmed by Microsoft. Flight count from news reports.",
+      "figure": {
+        "type": "bars",
+        "caption": "The scan ended after an hour. Servers kept failing, and most data was reachable again by 10 am.",
+        "start": "10:50 pm",
+        "unit": "Indian time",
+        "end": "5:25 pm",
+        "items": [
+          {
+            "label": "Scan running",
+            "note": "until 11:55 pm",
+            "icon": "scan",
+            "from": 0,
+            "to": 5.8
+          },
+          {
+            "label": "Storage down",
+            "note": "10:50 pm to 5:25 pm",
+            "icon": "server",
+            "bad": true,
+            "from": 0,
+            "to": 100
+          },
+          {
+            "label": "Manual boarding",
+            "note": "12:50 to 6:10 am",
+            "icon": "plane",
+            "bad": true,
+            "from": 10.8,
+            "to": 39.5
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Security scan",
+          "body": "Microsoft ran an internal security scan. It hit a bug that had been in the software since it was first written.",
+          "note": "The scan wasn’t treated as a software change, so it skipped the usual slow, region-by-region rollout.",
+          "next": {
+            "label": "Since then",
+            "body": "Security scans now roll out gradually too."
+          }
+        },
+        {
+          "title": "Host Agent",
+          "body": "This small program runs on every server and reports whether it is healthy. On some servers, it stopped.",
+          "next": {
+            "label": "Since then",
+            "body": "The permanent fix is expected in April 2027."
+          }
+        },
+        {
+          "title": "Storage servers",
+          "body": "Without a health report, Azure took those servers offline by design. No more than 10% of storage servers in any region were hit, and no data was lost."
+        },
+        {
+          "title": "Azure services",
+          "body": "Virtual machines lost their disks. SQL Database, Key Vault, App Service and others failed too, because they depend on storage."
+        },
+        {
+          "title": "IndiGo’s systems",
+          "body": "IndiGo blamed a global Microsoft outage and said it was working with its reservation provider. Which Azure service it depended on isn’t public."
+        },
+        {
+          "title": "Passengers",
+          "body": "At Pune, staff wrote boarding passes by hand from 12:50 am. The airline’s website showed at least 280 cancellations that morning."
+        }
+      ],
+      "check": {
+        "list": [
+          "You know which cloud services your providers depend on",
+          "Your app shows something useful when storage is down",
+          "Critical work has a manual or offline fallback",
+          "Scans and scripts roll out as carefully as code"
+        ]
+      },
+      "timeline": {
+        "note": "Indian time, 13 to 14 December",
+        "items": [
+          {
+            "when": "10:50 pm",
+            "what": "Storage servers begin failing"
+          },
+          {
+            "when": "11:55 pm",
+            "what": "The scan ends, but servers keep crashing"
+          },
+          {
+            "when": "12:45 am",
+            "what": "Microsoft suspects the Host Agent"
+          },
+          {
+            "when": "1:41 am",
+            "what": "A working fix is tested"
+          },
+          {
+            "when": "6:55 am",
+            "what": "IndiGo says its systems are back"
+          },
+          {
+            "when": "10:00 am",
+            "what": "Over 99.9% of data is reachable"
+          },
+          {
+            "when": "5:25 pm",
+            "what": "Everything is restored"
+          }
+        ]
+      },
+      "unclear": [
+        "Which Azure service took IndiGo down",
+        "The final number of cancelled flights",
+        "Early reports blamed a bad update. Microsoft’s later report says it was the scan."
+      ],
+      "sources": [
+        {
+          "title": "Microsoft: Azure status history (YG6T-SK8)",
+          "url": "https://azure.status.microsoft/en-us/status/history/"
+        },
+        {
+          "title": "The Federal: IndiGo disruption",
+          "url": "https://thefederal.com/category/business/indigo-hit-by-microsoft-azure-glitch-flights-delayed-cancelled-266088"
+        }
+      ]
+    },
+    {
+      "id": "python-without-gil",
+      "kind": "Language update",
+      "urgency": "know",
+      "icons": [
+        "python"
+      ],
+      "headline": "Python can now run without its big lock",
+      "summary": "A Python build without the GIL is officially supported. It’s optional, and the normal build still has the lock.",
+      "affects": "Not unless you install the free-threaded build.",
+      "action": "Nothing yet. For CPU-heavy threads, test it on a side project.",
+      "trust": "Confirmed in Python’s own documentation",
+      "figure": {
+        "type": "lanes",
+        "caption": "Four CPU-heavy threads over time, simplified. Real programs gain less than this.",
+        "slots": 16,
+        "groups": [
+          {
+            "label": "With the lock",
+            "lanes": [
+              [
+                0,
+                4,
+                8,
+                12
+              ],
+              [
+                1,
+                5,
+                9,
+                13
+              ],
+              [
+                2,
+                6,
+                10,
+                14
+              ],
+              [
+                3,
+                7,
+                11,
+                15
+              ]
+            ]
+          },
+          {
+            "label": "Without it",
+            "lanes": [
+              [
+                0,
+                1,
+                2,
+                3
+              ],
+              [
+                0,
+                1,
+                2,
+                3
+              ],
+              [
+                0,
+                1,
+                2,
+                3
+              ],
+              [
+                0,
+                1,
+                2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Your threads",
+          "body": "In normal Python, threads take turns. Four CPU-heavy threads finish no faster than one."
+        },
+        {
+          "title": "The GIL",
+          "body": "In the free-threaded build, threads can run Python code at the same time on different CPU cores."
+        },
+        {
+          "title": "Dicts, lists, sets",
+          "body": "Built-in types now use their own internal locks. For your own shared data, still use threading.Lock."
+        },
+        {
+          "title": "Memory counting",
+          "body": "Python uses a fast path when a thread owns an object, and a slower one when others do. That adds about 1% to 8% to single-threaded code, depending on the system."
+        },
+        {
+          "title": "C extensions",
+          "body": "If you import a C extension that isn’t marked as ready, Python may switch the GIL back on and print a warning.",
+          "note": "You could think you’re running without the GIL when you aren’t.",
+          "next": {
+            "label": "What to do",
+            "body": "Check it while your program is running, as shown below."
+          }
+        }
+      ],
+      "check": {
+        "code": "import sys\nprint(sys._is_gil_enabled())  # False means it is off",
+        "list": [
+          "Your C extensions support free threading",
+          "Shared data has its own locks",
+          "Threads don’t share the same iterator",
+          "You measured memory use, which is usually higher"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "Python 3.13",
+            "what": "Experimental build"
+          },
+          {
+            "when": "Python 3.14",
+            "what": "Officially supported, still optional"
+          },
+          {
+            "when": "Not decided",
+            "what": "Becomes the default"
+          }
+        ]
+      },
+      "unclear": [
+        "When, or whether, it becomes the default"
+      ],
+      "sources": [
+        {
+          "title": "Python docs: free threading",
+          "url": "https://docs.python.org/3/howto/free-threading-python.html"
+        },
+        {
+          "title": "PEP 779",
+          "url": "https://peps.python.org/pep-0779/"
+        }
+      ]
+    },
+    {
+      "id": "gpt-6-3-astra",
+      "kind": "AI launch",
+      "urgency": "know",
+      "icons": [
+        "ai"
+      ],
+      "headline": "GPT-6.3 Astra is out. Two old settings are gone.",
+      "summary": "OpenAI released GPT-6.3 Astra at the same price as 6.2: $8 in and $40 out per million tokens.",
+      "affects": "Only if your app calls OpenAI’s API.",
+      "action": "Change the model name, fix two settings, and run your own tests.",
+      "trust": "Confirmed in OpenAI’s documentation",
+      "figure": {
+        "type": "diff",
+        "caption": "Also remove Pro mode if you use it. OpenAI says most other settings can stay the same.",
+        "lines": [
+          {
+            "sign": "-",
+            "text": "model: \"gpt-6.2-astra\""
+          },
+          {
+            "sign": "+",
+            "text": "model: \"gpt-6.3-astra\""
+          },
+          {
+            "sign": "-",
+            "text": "service_tier: \"ultrafast\""
+          },
+          {
+            "sign": "+",
+            "text": "service_tier: \"fast\""
+          }
+        ]
+      },
+      "steps": [
+        {
+          "title": "Your code",
+          "body": "Swap gpt-6.2-astra for gpt-6.3-astra. OpenAI says most other settings can stay the same."
+        },
+        {
+          "title": "API request",
+          "body": "Pro mode and Ultrafast aren’t supported on this model.",
+          "next": {
+            "label": "What to do",
+            "body": "Remove mode “pro”, and change service_tier from “ultrafast” to “fast”."
+          }
+        },
+        {
+          "title": "GPT-6.3 Astra",
+          "body": "It can take in audio and video directly, and OpenAI says the API is 25% faster. Its launch benchmarks compare it with rivals, not with 6.2."
+        },
+        {
+          "title": "Your agent’s actions",
+          "body": "OpenAI says that in some tests it was more likely to continue past warnings or do more than the user asked.",
+          "note": "This matters if your agent can delete, pay or deploy.",
+          "next": {
+            "label": "What to do",
+            "body": "Keep a human approval step for risky actions."
+          }
+        }
+      ],
+      "check": {
+        "list": [
+          "Your own test prompts still pass",
+          "Pro mode and Ultrafast are gone from your requests",
+          "Risky agent actions ask a human first"
+        ]
+      },
+      "timeline": {
+        "items": [
+          {
+            "when": "Now",
+            "what": "Available in the API as gpt-6.3-astra"
+          },
+          {
+            "when": "No date yet",
+            "what": "GPT-6.2 Astra shutdown: none found"
+          }
+        ]
+      },
+      "unclear": [
+        "Exact launch day: trackers say 11 December",
+        "Benchmark scores are OpenAI’s own and not independently checked here"
+      ],
+      "sources": [
+        {
+          "title": "OpenAI: introducing GPT-6.3 Astra",
+          "url": "https://openai.com/index/introducing-gpt-6-3-astra/"
+        },
+        {
+          "title": "OpenAI: migration guide",
+          "url": "https://developers.openai.com/api/docs/guides/latest-model"
+        }
+      ]
+    }
+  ]
+}

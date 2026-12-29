@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A different world for each kind of news</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14222B;--page:#DDE4E8;--paper:#F7FAFB}
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--ink);font:400 16px/1.42 "Schibsted Grotesk","Segoe UI",sans-serif;padding:28px 24px 56px}
+header{max-width:780px;margin:0 auto 26px}
+h1{font-size:30px;line-height:1.15;font-weight:900;letter-spacing:-.02em;margin-bottom:8px}
+main{display:flex;flex-wrap:wrap;justify-content:center;gap:60px}
+.col{width:360px;max-width:100%}
+.col h2{font-size:20px}
+.col>p{min-height:48px;margin-bottom:12px}
+.phone{position:relative;height:720px;border-radius:42px;overflow:hidden;border:9px solid var(--ink)}
+.feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+.feed::-webkit-scrollbar{display:none}
+.story{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;padding:22px;background:var(--bg);color:var(--fg);overflow:hidden}
+.pkg{--bg:#B0123B;--fg:#fff;--hi:#FFC2D0}
+.board{--bg:#10294D;--fg:#fff;--hi:#FFD23F}
+.gil{--bg:#73C8FF;--fg:var(--ink);--hi:#fff}
+.roll{--bg:#38D3A2;--fg:var(--ink);--hi:#F9FF8A}
+.leak{--bg:#CFC2F5;--fg:var(--ink);--hi:#fff}
+.done{--bg:var(--paper);--fg:var(--ink);justify-content:center}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.top{display:flex;justify-content:space-between;font-weight:700;font-size:15px}
+.scene{flex:1;min-height:0;position:relative;margin:14px 0}
+.story>:not(.scene){position:relative;z-index:1}
+.story h3{font-size:32px;line-height:1.03;font-weight:900;letter-spacing:-.03em}
+.say{font-size:17px;font-weight:500;margin-top:10px}
+.trust{font-size:14px;margin-top:8px}
+.acts{display:flex;gap:10px;margin-top:14px}
+.acts button{flex:1;padding:12px 8px;border-radius:14px;font-weight:700;border:2px solid currentColor}
+.acts .main{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.acts button:active{transform:scale(.96)}
+.acts button:disabled{opacity:.35;cursor:default}
+.acts [aria-pressed=true]{background:var(--hi);color:var(--ink);border-color:var(--hi)}
+.steps h3{font-size:22px;line-height:1.1;letter-spacing:-.02em}
+.steps .q{font-weight:500;margin-top:12px}
+.steps .say{font-size:22px;line-height:1.18;font-weight:700;margin-top:4px;min-height:104px}
+.bars{display:flex;gap:5px;margin-bottom:12px}
+.bars i{flex:1;height:5px;border-radius:3px;background:currentColor;opacity:.3}.bars i.on{opacity:1}
+
+/* npm malware: infection spreads through packages */
+.cells{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,1fr);gap:7px;align-content:center}
+.cells i{aspect-ratio:1;border-radius:8px;background:#D23A60;transition:background .3s,transform .4s cubic-bezier(.3,1.8,.5,1);transition-delay:calc(var(--d)*170ms)}
+.live .cells i.bad{background:var(--hi);transform:rotate(45deg) scale(.74)}
+.live .cells i.first{background:var(--ink)}
+.live[data-step="1"] .cells i.mine{outline:5px solid #fff;outline-offset:3px;transition-delay:0s}
+.live[data-step="2"] .cells i{background:#fff;transform:none;transition-delay:calc(var(--d)*60ms)}
+
+/* outage: departure board */
+.flaps{position:absolute;inset:0;display:grid;grid-template-columns:repeat(10,1fr);gap:4px;align-content:center}
+.flaps b{display:grid;place-items:center;height:48px;border-radius:5px;background:linear-gradient(#06152B 49%,#2B4A77 49% 51%,#0A1D3A 51%);color:var(--hi);font-size:23px;font-weight:700}
+
+/* language change: threads and a lock */
+.lanes{position:absolute;inset:0 0 50px;display:flex;flex-direction:column;justify-content:space-evenly}
+.lane{height:14px;border-radius:7px;background:#3FA6E6;position:relative}
+.lane i{position:absolute;top:-8px;left:0;width:30px;height:30px;border-radius:50%;background:var(--ink);animation:turn 4s linear infinite;animation-delay:calc(var(--n)*1s);animation-play-state:paused}
+.live .lane i{animation-play-state:running}
+.free .lane i{animation:run 1s linear infinite;animation-delay:calc(var(--n)*-.13s)}
+@keyframes turn{0%{left:0}25%,99%{left:calc(100% - 30px)}100%{left:0}}
+@keyframes run{to{left:calc(100% - 30px)}}
+.gate{position:absolute;left:50%;top:0;bottom:50px;width:16px;margin-left:-8px;border-radius:8px;background:#fff;transition:transform .45s;transform-origin:top}
+.free .gate{transform:scaleY(0)}
+.swap{position:absolute;bottom:0;left:0;right:0;padding:10px;border-radius:12px;background:#fff;font-weight:700}
+
+/* model launch: version number rolls over */
+.burst{position:absolute;left:50%;top:50%;width:440px;height:440px;margin:-220px;border-radius:50%;background:repeating-conic-gradient(var(--hi) 0 9deg,transparent 9deg 24deg);transform:scale(0);transition:transform .8s cubic-bezier(.2,1.3,.4,1) .55s}
+.live .burst{transform:scale(1) rotate(24deg)}
+.ver{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:178px;line-height:1;font-weight:900;letter-spacing:-.05em}
+.digit{height:1em;overflow:hidden}
+.digit span{display:block;height:1em;transition:transform .8s cubic-bezier(.5,-.3,.3,1.3) .3s}
+.live .digit span{transform:translateY(-100%)}
+
+/* breach claim: records with a date correction */
+.file{position:absolute;inset:4px 14px;background:#fff;border-radius:6px;padding:18px;transform:rotate(-3deg);display:flex;flex-direction:column;justify-content:space-between}
+.file i{height:15px;background:var(--ink);width:var(--w);transform:scaleX(0);transform-origin:left;transition:transform .35s;transition-delay:calc(var(--n)*90ms)}
+.live .file i{transform:none}
+.stamp{position:absolute;left:50%;top:50%;padding:8px 16px;border:6px solid #B0123B;border-radius:10px;background:#fff;color:#B0123B;font-size:36px;line-height:1;font-weight:900;white-space:nowrap;transform:translate(-50%,-50%) rotate(9deg) scale(3);opacity:0;transition:transform .28s ease-in .95s,opacity .1s .95s}
+.live .stamp{transform:translate(-50%,-50%) rotate(9deg);opacity:1}
+
+.sheet{position:absolute;inset:70px 0 0;background:var(--paper);color:var(--ink);border-radius:26px 26px 0 0;padding:22px;overflow:auto;transform:translateY(105%);visibility:hidden;transition:transform .28s ease,visibility .28s;z-index:5}
+.sheet.open{transform:none;visibility:visible}
+.sheet h4{font-size:21px;line-height:1.15}.sheet h5{font-size:16px;margin:14px 0 3px}.sheet ul{padding-left:18px}
+.sheet button{font-weight:700;padding:14px 0;text-decoration:underline;text-underline-offset:4px}
+.pick{display:block;width:100%;margin-top:14px;padding:13px;border:2px solid var(--ink);border-radius:12px;font-weight:700}
+.pick.sel{background:var(--ink);color:#fff}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>Every kind of news gets its own world</h1>
+<p>Scroll inside each phone. The picture explains the story: malware spreads, a departure board fails, threads wait at a lock. Sample stories from recent months.</p>
+</header>
+<main id="main"></main>
+<script>
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const S=[
+{k:'pkg',kind:'Vulnerability',n:'Act now',h:'npm install could have installed malware',t:'Confirmed by Singapore’s cyber agency',
+ what:'Bad versions of keyv and related packages ran hidden code on install.',me:'Yes, if your lockfile has keyv 6.0.0 or flat-cache 6.1.24.',do:'Check your lockfile. If you find one, change that machine’s keys.',
+ yes:['Over 1,300 package versions were listed as compromised','The code ran through a preinstall script'],no:['Whether every affected package has been found']},
+{k:'board',kind:'Outage',n:'Plan for it',h:'Azure broke. 260+ IndiGo flights didn’t fly.',t:'Cause confirmed by Microsoft, final report pending',
+ what:'Azure Storage failed, and 260+ IndiGo flights were cancelled.',me:'Only if you, or a service you rely on, use Azure Storage.',do:'List what breaks in your app if storage goes offline.',
+ yes:['Microsoft says it was not a cyberattack','The failing part was the Host Agent on storage servers'],no:['The full root cause','The exact number of cancelled flights']},
+{k:'gil',kind:'Language update',n:'Good to know',h:'Python still has its lock. You can now opt out.',t:'Confirmed in Python’s own proposal, PEP 779',
+ what:'A Python build without the GIL is supported, but optional.',me:'Not unless you choose the new build.',do:'Nothing today. Try it if you use heavy threading.',
+ yes:['The GIL lets one thread run Python code at a time','Single-threaded code runs about 10% slower on the new build'],no:['When, or whether, it becomes the default']},
+{k:'roll',kind:'AI launch',n:'Good to know',h:'GPT-6.3 Astra takes over from 6.2',t:'Reported, not yet checked with OpenAI',
+ what:'GPT-6.3 Astra reportedly replaced 6.2 on 11 December.',me:'Only if your app calls OpenAI’s API.',do:'Run your own test prompts before you switch.',
+ yes:['Nothing yet: we are waiting for the official page'],no:['The launch date and price']},
+{k:'leak',kind:'Breach claim',n:'Good to know',h:'That 5TB bank leak isn’t new, the bank says',t:'Stated by Bank of Baroda, not independently checked',
+ what:'Bank of Baroda says the leak claim is about a July incident.',me:'Not as a developer. Customers should follow the bank’s advice.',do:'Check the date before you share a breach story.',
+ yes:['The bank says it found no evidence of a fresh leak'],no:['What was taken in July','Whether the 5TB figure is accurate']}];
+const board=[['AZURE','DOWN','260 PLUS','CANCELLED'],['DO YOU USE','AZURE','STORAGE','?'],['PLAN FOR','STORAGE','GOING','OFFLINE']];
+const scene={
+ pkg:()=>{let c='';for(let y=0;y<5;y++)for(let x=0;x<7;x++){const d=Math.abs(x-2)+Math.abs(y-2);const safe=(x*3+y*5)%7===4&&d>1;c+=`<i style="--d:${d}" class="${safe?'':'bad'} ${d===0?'first':''} ${x===5&&y===1?'mine':''}"></i>`}return `<div class="cells">${c}</div>`},
+ board:()=>`<div class="flaps">${'<b></b>'.repeat(40)}</div>`,
+ gil:()=>`<div class="lanes">${[0,1,2,3].map(n=>`<div class="lane"><i style="--n:${n}"></i></div>`).join('')}</div><div class="gate"></div>`,
+ roll:()=>`<div class="burst"></div><div class="ver">6.<div class="digit"><span>2</span><span>3</span></div></div>`,
+ leak:()=>`<div class="file">${[70,95,82,60,90,75,88].map((w,n)=>`<i style="--w:${w}%;--n:${n}"></i>`).join('')}</div><div class="stamp">From July</div>`};
+const sc=s=>`<div class="scene"><div aria-hidden="true">${scene[s.k]()}</div>${s.k==='gil'?'<button class="swap">Remove the lock</button>':''}</div>`;
+const top_=s=>`<div class="top"><span>${s.kind}</span><span>${s.n}</span></div>`;
+const V=[['a','A. Living poster','One look, one takeaway. Swipe on, or open the breakdown.',s=>`${top_(s)}${sc(s)}<h3>${s.h}</h3><p class="say">${s.do}</p><p class="trust">${s.t}</p><div class="acts"><button class="main" data-more>Breakdown</button><button data-save aria-pressed="false">Save</button></div>`],
+['c','C. Living steps','Press Next to go deeper. On the npm and Azure stories, the picture changes too.',s=>`<div class="bars"><i></i><i></i><i></i></div>${top_(s)}${sc(s)}<h3>${s.h}</h3><p class="q"></p><p class="say"></p><p class="trust">${s.t}</p><div class="acts"><button data-back>Back</button><button class="main" data-next>Next</button></div>`]];
+const timers=new WeakMap();
+function flap(el){const b=[...el.querySelectorAll('.flaps b')];if(!b.length)return;clearInterval(timers.get(el));
+ const txt=board[+el.dataset.step].map(r=>r.padEnd(10)).join('');let t=0;const end=()=>b.forEach((x,i)=>x.textContent=txt[i]);
+ if(still)return end();
+ const id=setInterval(()=>{t++;b.forEach((x,i)=>{x.textContent=t>5+(i%10)+Math.floor(i/10)*4?txt[i]:'ABCDEFGHKLMNPRSTUVXZ0123456789'[Math.floor(Math.random()*30)]});if(t>28){clearInterval(id);end()}},55);timers.set(el,id)}
+const main=document.getElementById('main');
+V.forEach(([k,n,d,f])=>{
+ const c=document.createElement('section');c.className='col '+k;
+ c.innerHTML=`<h2>${n}</h2><p>${d}</p><div class="phone"><div class="feed" tabindex="0" aria-label="${n}">${S.map((s,i)=>`<article class="story ${s.k} ${k==='c'?'steps':''}" data-i="${i}" data-step="0">${f(s)}</article>`).join('')}<article class="story done"><h3>You’re caught up.</h3><p class="say">Five stories from the last 24 hours. One needs action, one needs planning.</p><div class="acts"><button class="main" data-top>Start again</button></div></article></div><div class="sheet" role="dialog" aria-label="Full breakdown"></div></div><button class="pick" data-choice="${k}" aria-pressed="false">Choose ${n[0]}</button>`;
+ main.append(c);
+ const feed=c.querySelector('.feed'),sh=c.querySelector('.sheet');let last;
+ const close=()=>{sh.classList.remove('open');last&&last.focus({preventScroll:true})};
+ const open=(s,b)=>{last=b;const li=a=>a.map(x=>`<li>${x}</li>`).join('');sh.innerHTML=`<h4>${s.h}</h4><h5>What happened</h5><p>${s.what}</p><h5>Does it affect me?</h5><p>${s.me}</p><h5>What should I do?</h5><p>${s.do}</p><h5>Confirmed</h5><ul>${li(s.yes)}</ul><h5>Still unclear</h5><ul>${li(s.no)}</ul><button>Close breakdown</button>`;sh.scrollTop=0;sh.classList.add('open');const x=sh.querySelector('button');x.onclick=close;x.focus({preventScroll:true})};
+ c.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ const io=new IntersectionObserver(es=>es.forEach(e=>{const on=e.isIntersecting;if(on&&!e.target.classList.contains('live')){e.target.classList.add('live');flap(e.target)}else if(!on)e.target.classList.remove('live')}),{root:feed,threshold:.55});
+ c.querySelectorAll('.story[data-i]').forEach(el=>{
+  const s=S[el.dataset.i],$=q=>el.querySelector(q);io.observe(el);
+  if($('.swap'))$('.swap').onclick=e=>{const on=$('.scene').classList.toggle('free');e.target.textContent=on?'Put the lock back':'Remove the lock'};
+  if($('[data-more]')){$('[data-more]').onclick=e=>open(s,e.currentTarget);$('[data-save]').onclick=e=>{const b=e.currentTarget,on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);b.textContent=on?'Saved':'Save'}}
+  else{const P=[['What happened?',s.what],['Does it affect me?',s.me],['What should I do?',s.do]];let p=0;const bk=$('[data-back]'),nx=$('[data-next]');
+   const draw=()=>{el.dataset.step=p;$('.q').textContent=P[p][0];$('.say').textContent=P[p][1];el.querySelectorAll('.bars i').forEach((b,j)=>b.classList.toggle('on',j<=p));bk.disabled=p===0;nx.textContent=p===2?'Breakdown':'Next'};
+   bk.onclick=()=>{p--;draw();flap(el)};nx.onclick=()=>{if(p===2)open(s,nx);else{p++;draw();flap(el)}};draw()}
+ });
+ c.querySelector('[data-top]').onclick=()=>feed.scrollTo({top:0,behavior:still?'auto':'smooth'});
+ c.querySelector('.pick').onclick=e=>document.querySelectorAll('.pick').forEach(b=>{const on=b===e.currentTarget;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on);b.textContent=(on?'Chosen: ':'Choose ')+b.dataset.choice.toUpperCase()});
+});
+</script>
+</body>
+</html>
