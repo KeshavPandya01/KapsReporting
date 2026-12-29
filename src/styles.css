@@ -167,7 +167,12 @@ th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var
 @keyframes appear { from { opacity: 0; } }
 
 @media (max-width: 380px) { .fig { font-size: 14px; } .fig .note { font-size: 13px; } }
-@media (max-width: 859px) and (max-height: 720px) {
+/* Long diagrams get their room from the text; the breakdown shows all of it. */
+@media (max-width: 859px) {
+  .story:has(.path li:nth-child(5)) { gap: 18px; }
+  .story:has(.path li:nth-child(5)) h2, .story:has(.path li:nth-child(5)) .sum { -webkit-line-clamp: 3; }
+}
+@media (max-width: 859px) and (max-height: 830px) {
   .story { gap: 18px; padding-top: calc(66px + var(--top)); padding-bottom: calc(16px + var(--bottom)); }
   .kind { margin-bottom: 8px; } h2 { font-size: 22px; } .sum { font-size: 15.5px; line-height: 1.38; margin-top: 7px; } .facts { font-size: 15px; line-height: 1.35; gap: 1px; margin-top: 7px; } .headlines button { padding: 11px 0; }
   .path li { padding: 1px 0; } .path li::after { top: 28px; height: 2px; } .path .held { padding-top: 7px; margin-top: 3px; }
