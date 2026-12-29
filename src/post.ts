@@ -140,17 +140,29 @@ export function toPosts(editions: Edition[], live: LiveItem[], written: Written[
   const done = new Map(written.map((w) => [w.id, w]))
   const posts = editions.flatMap((e) => e.stories.map((s) => fromStory(s, e.date)))
   const by = new Map<string, Report[]>()
+  const full = (p: Post, w: Written | undefined, at: string): Post => (w?.story ? { ...fromStory(w.story, at.slice(0, 10)), at } : p)
+  const later: { p: Post; w: Written; at: string }[] = []
   for (const i of live) {
     const p = fromLive(i), w = p && done.get(p.id)
     if (!p || w?.skip) continue
+    if (w?.same) { later.push({ p, w, at: i.at }); continue }
     const home = posts.find((x) => x.sources.some((s) => s.url === i.url) || (LOOSE.has(p.kind) && (LOOSE.has(x.kind) || x.when) && alike(x.headline, p.headline)))
-    if (!home) { posts.push(w?.story ? { ...fromStory(w.story, i.at.slice(0, 10)), at: i.at } : p); by.set(p.id, [{ label: (p.figure as { items: { label: string }[] }).items?.[0]?.label ?? p.kind, at: p.at }]); continue }
+    if (!home) { posts.push(full(p, w, i.at)); by.set(p.id, [{ label: (p.figure as { items: { label: string }[] }).items?.[0]?.label ?? p.kind, at: p.at }]); continue }
     home.also.push(p.id, ...p.also)
     home.sources = [...home.sources, ...p.sources.filter((s) => !home.sources.some((h) => h.url === s.url))].slice(0, 8)
     if (LOOSE.has(home.kind) && LOOSE.has(p.kind)) {
       const seen = by.get(home.id)!, label = (p.figure as { items: { label: string }[] }).items[0]!.label
       if (!seen.some((r) => r.label === label)) { seen.push({ label, at: p.at }); home.figure = reports(seen, false) }
     }
+  }
+  // Reports the writer matched to another story join it, and bring their breakdown if it has none.
+  for (const { p, w, at } of later) {
+    const mine = full(p, w, at), home = posts.find((x) => x.id === w.same || x.also.includes(w.same!))
+    if (!home) { posts.push(mine); continue }
+    const sources = [...home.sources, ...p.sources.filter((s) => !home.sources.some((h) => h.url === s.url))].slice(0, 8)
+    const also = [...home.also, p.id, ...p.also]
+    if (w.story && !home.when) Object.assign(home, mine, { id: home.id, at: home.at })
+    Object.assign(home, { sources, also })
   }
   return posts.sort((a, b) => b.at.localeCompare(a.at))
 }

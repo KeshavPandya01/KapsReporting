@@ -36,3 +36,17 @@ test('search needs every word, ignores case and accents, and puts headline match
   expect(search([{ ...posts[0]!, headline: 'Café outage' }] as Post[], 'cafe')).toHaveLength(1)
   const some = search(posts, 'python'); expect(some[0]!.headline.toLowerCase()).toContain('python')
 })
+
+test('a report about the same event joins the other story', () => {
+  const cve: LiveItem = { ...item, id: 'cve', title: 'Flaw in Widget', url: 'https://a.dev/2', at: '2026-12-28T10:00:00.000Z' }
+  const story = { ...edition.stories[0]!, id: key('x'), headline: 'Written in full' }
+  const got = toPosts([], [item, cve], [{ id: key('x'), at: item.at, story, same: key('cve') }])
+  expect(got).toHaveLength(1)
+  expect(got[0]).toMatchObject({ id: key('cve'), headline: 'Written in full', at: cve.at })
+  expect(got[0]!.also).toContain(key('x'))
+  expect(got[0]!.sources.map((s) => s.url)).toEqual(expect.arrayContaining([item.url, cve.url]))
+  const hand = toPosts([edition], [item], [{ id: key('x'), at: item.at, story, same: edition.stories[0]!.id }])
+  expect(hand).toHaveLength(edition.stories.length)
+  expect(hand.some((p) => p.headline === 'Written in full')).toBe(false)
+  expect(toPosts([], [item], [{ id: key('x'), at: item.at, story, same: 'gone' }])).toHaveLength(1)
+})

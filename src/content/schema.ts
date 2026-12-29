@@ -69,8 +69,9 @@ export const edition = z.object({
     .refine((s) => new Set(s.map((x) => x.id)).size === s.length, 'story ids must be different'),
 })
 
-/** What the automatic writer decided about a report: a full story, or a reason there is none. */
-export const written = z.object({ items: z.array(z.object({ id: z.string().min(1), at: z.iso.datetime(), story: story.optional(), skip: z.boolean().optional(), tries: z.number().int().optional() })) })
+/** What the automatic writer decided about a report: a full story, or a reason there is none.
+ * `same` is the id of another story about the same event; an empty string means we looked and found none. */
+export const written = z.object({ items: z.array(z.object({ id: z.string().min(1), at: z.iso.datetime(), story: story.optional(), skip: z.boolean().optional(), same: z.string().optional(), tries: z.number().int().optional() })) })
 
 export type Written = z.infer<typeof written>['items'][number]
 export type Figure = z.infer<typeof figure>
