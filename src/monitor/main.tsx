@@ -16,7 +16,7 @@ import '../styles.css'
 
 const REPO = 'KeshavPandya01/KapsReporting'
 const WORKFLOW = `https://github.com/${REPO}/actions/workflows/live.yml`
-const BY: Record<string, string> = { schedule: 'By itself', workflow_dispatch: 'By hand', push: 'Code change' }
+const BY: Record<string, string> = { timer: 'By itself', schedule: 'By itself', workflow_dispatch: 'By hand', push: 'Code change' }
 const time = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at))
 const digits = (n: number) => n.toLocaleString('en-IN')
 
@@ -117,7 +117,7 @@ function Monitor({ password, onLock }: { password: string; onLock: () => void })
         <div><dt>Last updated</dt><dd>{live ? `${ago(live.updated)}, ${time(live.updated)}` : 'Not readable'}</dd></div>
         <div><dt>Stories</dt><dd>{posts.length} from the last 7 days</dd></div>
         <div><dt>Full breakdowns</dt><dd>{full} of {posts.length}</dd></div>
-        <div><dt>Refreshes</dt><dd>{day.length} in the last 24 hours, {day.filter((r) => r.by === 'schedule').length} started by itself</dd></div>
+        <div><dt>Refreshes</dt><dd>{day.length} in the last 24 hours, {day.filter((r) => BY[r.by] === 'By itself').length} started by itself</dd></div>
         <div><dt>Claude</dt><dd>{digits(sum((r) => r.tokens))} new tokens for {sum((r) => r.written)} breakdowns in the last 24 hours</dd></div>
       </dl>
       <p><a href={WORKFLOW} target="_blank" rel="noreferrer">Open the workflow page</a></p>

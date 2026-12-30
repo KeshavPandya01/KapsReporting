@@ -58,7 +58,7 @@ const old = new Set(before.map((b) => b.id))
 const fresh = previous ? items.filter((i) => !old.has(i.id)).flatMap((i) => { const p = fromLive(i); return p ? [{ id: p.id, title: p.headline.slice(0, 120) }] : [] }).slice(0, 80) : undefined
 const { GITHUB_RUN_ID: runId, GITHUB_RUN_NUMBER: runNumber } = process.env
 const missed = failed.filter((f) => !f.startsWith('previous'))
-await begin({ at: now.toISOString(), by: process.env.GITHUB_EVENT_NAME ?? 'a computer', stories: items.length, sources: jobs.length, failed: missed.map((f) => f.slice(0, 160)), ...(fresh && { fresh }), ...(runId && { run: { id: Number(runId), number: Number(runNumber) } }) },
+await begin({ at: now.toISOString(), by: process.env.STARTED_BY ?? process.env.GITHUB_EVENT_NAME ?? 'a computer', stories: items.length, sources: jobs.length, failed: missed.map((f) => f.slice(0, 160)), ...(fresh && { fresh }), ...(runId && { run: { id: Number(runId), number: Number(runNumber) } }) },
   previous ? await read(previous.replace('live.json', 'status.json')).catch(() => '') : undefined)
 console.log(`${items.length} live cards from ${jobs.length - missed.length} of ${jobs.length} sources`)
 if (failed.length) console.error(`Could not read:\n  ${failed.join('\n  ')}`)

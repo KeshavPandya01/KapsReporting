@@ -18,7 +18,7 @@ Every story has the same card and the same breakdown page (`src/post.ts`), newes
 
 Optional repository secret `HEALTHCHECK_URL` (a healthchecks.io ping address): sends an email when no refresh has worked for a while.
 
-`.github/workflows/live.yml` runs about every 2 hours (GitHub checks every 20 minutes and works only when the site is nearly 2 hours old): it collects the news, writes up to 25 missing breakdowns, and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". Breakdowns need one repository secret, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`. Without it the site still updates, with short news stories.
+`.github/workflows/live.yml` runs about every 2 hours. `timer.yml` is the scheduler: it waits 115 minutes and starts a refresh, which starts the timer again when it ends. The wait is a repository setting (Settings, Environments, `refresh-timer`, Wait timer). GitHub's own schedule is the backup. Each refresh works like this: it collects the news, writes up to 25 missing breakdowns, and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". Breakdowns need one repository secret, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`. Without it the site still updates, with short news stories.
 
 The writer (`scripts/write.ts`) gives Claude the article and no tools, so an article can't make it do anything. A second pass compares every breakdown with its article. Unsupported claims are corrected once, and if any remain the story stays short. GitHub pauses scheduled jobs after 60 days without a commit.
 

@@ -1,0 +1,24 @@
+# The scheduler. Waits, then starts the next refresh. "Live feed" starts this again when it finishes, so the two keep each other going.
+# The wait is a setting: Settings, Environments, refresh-timer, Wait timer (115 minutes). GitHub waits without using a machine.
+name: Refresh timer
+on: workflow_dispatch
+permissions: {}
+concurrency: { group: timer, cancel-in-progress: false }
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    environment: refresh-timer
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Without the wait, the two workflows would start each other nonstop.
+          began=$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          waited=$(( ($(date +%s) - $(date -d "$began" +%s)) / 60 ))
+          echo "Waited $waited minutes."
+          [ "$waited" -ge 30 ] || { echo "::error::Too short. Set the wait timer of the refresh-timer environment to 115 minutes."; exit 1; }
+          for try in 1 2 3 4 5; do gh workflow run live.yml --repo "$REPO" --ref main -f by=timer && exit 0; sleep 30; done
+          exit 1

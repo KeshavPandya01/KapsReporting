@@ -48,5 +48,6 @@ test('each GitHub run is shown beside what it produced', () => {
   const got = rows(list, [run(8, '2026-12-30T11:50:00Z', null), run(7, '2026-12-30T11:40:00Z', 'failure'), run(6, '2026-12-30T11:20:00Z'), run(5, '2026-12-30T10:59:00Z'), run(1, '2026-12-30T08:00:00Z')])
   expect(got.map((x) => x.result)).toEqual(['Running now', 'Failed', 'Checked, not due yet', '1 new, 3 written', 'Refreshed'])
   expect(got[3]!.run!.id).toBe(5)
+  expect(rows(list, [{ ...run(9, '2026-12-30T11:55:00Z'), event: 'workflow_dispatch', actor: { login: 'github-actions[bot]' } }])[0]!.by).toBe('timer')
   expect(rows(list, [run(5, '2026-12-30T10:59:00Z', 'failure')])[0]).toMatchObject({ bad: true, result: 'Failed before going online' })
 })

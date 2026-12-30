@@ -1,6 +1,6 @@
 export type Refresh = {
   at: string
-  /** What started it: schedule, workflow_dispatch, push, or a computer. */
+  /** What started it: timer, schedule, workflow_dispatch, push, or a computer. */
   by: string
   stories: number
   sources: number
@@ -20,7 +20,7 @@ export type Refresh = {
   unsure?: Line[]
 }
 export type Line = { id?: string; title: string; why?: string }
-export type Run = { id: number; run_number: number; event: string; status: string; conclusion: string | null; created_at: string; html_url: string }
+export type Run = { id: number; run_number: number; event: string; status: string; conclusion: string | null; created_at: string; html_url: string; actor?: { login: string } }
 export type Row = { at: string; by: string; run?: Run; refresh?: Refresh; result: string; bad?: boolean }
 
 /** Every GitHub run beside what it produced, newest first. */
@@ -32,7 +32,7 @@ export function rows(list: Refresh[], runs: Run[]): Row[] {
   return [
     ...list.map((r): Row => { const run = r.run && by.get(r.run.id), bad = run?.conclusion === 'failure'; return { at: r.at, by: r.by, run, refresh: r, result: bad ? 'Failed before going online' : said(r), bad } }),
     ...runs.filter((r) => first && r.created_at >= first && !seen.has(r.id)).map((r): Row => ({
-      at: r.created_at, by: r.event, run: r, bad: r.conclusion === 'failure',
+      at: r.created_at, by: r.actor?.login === 'github-actions[bot]' ? 'timer' : r.event, run: r, bad: r.conclusion === 'failure',
       result: r.status !== 'completed' ? 'Running now' : r.conclusion === 'success' ? 'Checked, not due yet' : r.conclusion === 'failure' ? 'Failed' : 'Stopped',
     })),
   ].sort((a, b) => b.at.localeCompare(a.at))

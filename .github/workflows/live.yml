@@ -1,11 +1,12 @@
 # About every 2 hours: collects the news, writes missing breakdowns, and puts the site online.
 # Breakdowns need one secret, CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY). Without it, everything else still works.
 name: Live feed
-# GitHub often skips scheduled starts, so it is asked every 20 minutes and works only when the site is nearly 2 hours old.
+# timer.yml starts it. GitHub's own schedule often skips starts, so it is only the backup: it works when the site is nearly 2 hours old.
 on:
   push: { branches: [main] }
   schedule: [{ cron: '7,27,47 * * * *' }]
   workflow_dispatch:
+    inputs: { by: { description: 'Leave this as it is', default: hand } }
 permissions: { contents: read }
 concurrency: { group: live, cancel-in-progress: false }
 jobs:
@@ -17,15 +18,16 @@ jobs:
     steps:
       - id: age
         env:
-          EVENT: ${{ github.event_name }}
+          BY: ${{ inputs.by == 'timer' && 'timer' || github.event_name }}
           SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/content/live.json
         run: |
           go=true
-          if [ "$EVENT" = schedule ]; then
+          case "$BY" in schedule) least=105;; timer) least=45;; *) least=0;; esac # a refresh by hand or a code change always runs
+          if [ "$least" -gt 0 ]; then
             updated=$(curl -fsS -m 20 "$SITE?t=$(date +%s)" | jq -r .updated) || updated=
             age=$(( ($(date +%s) - $(date -d "${updated:-1970-01-01}" +%s)) / 60 ))
             echo "The site is $age minutes old."
-            [ "$age" -ge 105 ] || go=false
+            [ "$age" -ge "$least" ] || go=false
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
   build:
@@ -42,6 +44,7 @@ jobs:
       - run: npm test
       - run: npm run live
         env:
+          STARTED_BY: ${{ inputs.by == 'timer' && 'timer' || github.event_name }}
           MONITOR_PASSWORD: ${{ secrets.MONITOR_PASSWORD }} # locks the monitoring page's history
           PREVIOUS_LIVE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/content/live.json
           GITHUB_TOKEN: ${{ github.token }}
@@ -84,3 +87,20 @@ jobs:
           case "$PING" in https://hc-ping.com/*) ;; *) echo "HEALTHCHECK_URL should start with https://hc-ping.com/"; exit 1;; esac
           [ "$RESULT" = success ] || PING="${PING%/}/fail"
           curl -fsS -m 15 --retry 3 -o /dev/null "$PING" || echo "Healthchecks.io did not answer."
+  # Sets the timer for the next refresh, also after a failed one. Only one timer runs at a time.
+  next:
+    needs: [due, build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          wait=$(gh api "repos/$REPO/environments/refresh-timer" --jq '[.protection_rules[]? | select(.type == "wait_timer") | .wait_timer] | max // 0' 2>/dev/null) || wait=0
+          [ "$wait" -ge 30 ] || { echo "::warning::The timer is off. Create the environment refresh-timer with a wait timer of 115 minutes."; exit 0; }
+          going=$(gh api "repos/$REPO/actions/workflows/timer.yml/runs?per_page=20" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          [ "$going" = 0 ] || { echo "A timer is already running."; exit 0; }
+          gh workflow run timer.yml --repo "$REPO" --ref main && echo "Next refresh in $wait minutes."
