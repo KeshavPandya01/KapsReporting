@@ -51,7 +51,7 @@ export function problems(list: Refresh[], updated: string | undefined, failedRun
   // One missed source is normal. The same one missing three times in a row is broken.
   const [a, b, c] = list
   const broken = a && b && c ? a.failed.map((f) => f.split(':')[0]!).filter((n) => [b, c].every((r) => r.failed.some((f) => f.startsWith(`${n}:`)))) : []
-  if (broken.length) out.push({ what: `Not readable three times in a row: ${broken.join(', ')}.`, todo: 'The source may have moved.' })
+  if (broken.length) out.push({ what: `Not readable three times in a row: ${broken.join(', ')}.`, todo: 'It may have moved, or it may be blocking GitHub. The other sources still work.' })
   if (last && last.stories < 40) out.push({ what: `Only ${last.stories} reports came in.`, todo: 'Check which sources failed below.' })
   return out
 }

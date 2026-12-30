@@ -119,7 +119,6 @@ export function sourcesSince(since: Date): Source[] {
     { name: 'MediaNama', official: false, only: INDIA, url: 'https://www.medianama.com/feed/' },
     { name: 'ETtech', official: false, only: INDIA, url: 'https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms' },
     { name: 'The Hindu', official: false, only: INDIA, url: 'https://www.thehindu.com/sci-tech/technology/feeder/default.rss' },
-    { name: 'The Indian Express', official: false, only: INDIA, url: 'https://indianexpress.com/section/technology/feed/' },
     { name: 'Inc42', official: false, only: INDIA, url: 'https://inc42.com/feed/' },
     { name: 'Hacker News', official: false, parse: parseHackerNews, url: `https://hn.algolia.com/api/v1/search_by_date?tags=story&hitsPerPage=60&numericFilters=points%3E100,created_at_i%3E${Math.floor(since.getTime() / 1000)}` },
   ]
