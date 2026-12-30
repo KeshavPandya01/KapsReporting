@@ -17,13 +17,25 @@ export async function traffic(key: string, now = Date.now(), pause = 400): Promi
     return r.json()
   }
   const total = await get(`total?${range}`) as { total: number; stats: Day[] }
-  const hits = await get(`hits?limit=100&${range}`) as { hits: { path: string; title: string; event: boolean; count: number }[] }
-  const named = async (page: string): Promise<Named[]> => ((await get(`${page}?limit=6&${range}`)).stats ?? []).map((s: Named) => ({ name: String(s.name || 'Unknown').slice(0, 80), count: s.count }))
+  const hits = await get(`hits?limit=100&${range}`) as { hits: { path: string; title: string; event: boolean; count: number; stats?: Day[] }[] }
+  // Everyone since counting began. Until someone has been counted, this may be refused; the last 7 days are the next best.
+  const ever = await get(`hits?limit=100&path_by_name=true&include_paths=reader-new&start=2026-12-30T00:00:00Z&end=${hour(now + 3_600_000)}`).catch(() => hits) as typeof hits
+  // Home opens are the closest to people. Other screens would count one person several times.
+  const named = async (page: string): Promise<Named[]> => ((await get(`${page}?limit=6&path_by_name=true&include_paths=${encodeURIComponent('/home')}&${range}`).catch(() => get(`${page}?limit=6&${range}`))).stats ?? []).map((s: Named) => ({ name: String(s.name || 'Unknown').slice(0, 80), count: s.count }))
   const hours = Array.from({ length: 24 }, () => 0)
-  for (const d of total.stats ?? []) d.hourly?.forEach((n, h) => { if (h < 24) hours[h]! += n })
+  const add = (days: Day[] | undefined, sign: number) => { for (const d of days ?? []) d.hourly?.forEach((n, h) => { if (h < 24) hours[h]! += sign * n }) }
+  // The "+1"s for people are not visits, so they come off the totals again.
+  const isReader = (p: { path: string }) => /^\/?reader-(new|week|day)$/.test(p.path)
+  const readers = (hits.hits ?? []).filter(isReader)
+  add(total.stats, 1); for (const p of readers) add(p.stats, -1)
+  const on = (name: string, day: string) => readers.filter((p) => p.path.endsWith(name)).flatMap((p) => p.stats ?? []).filter((d) => d.day === day).reduce((n, d) => n + (d.daily ?? 0), 0)
+  const days = (total.stats ?? []).map((d) => d.day), last = days.at(-1) ?? new Date(now).toISOString().slice(0, 10)
+  const monday = new Date(Date.parse(last) - ((new Date(last).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10)
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0)
   return {
-    at: new Date(now).toISOString(), days: (total.stats ?? []).map((d) => ({ day: d.day, count: d.daily ?? 0 })), hours,
-    pages: (hits.hits ?? []).map((h) => ({ path: h.path.slice(0, 120), title: (h.title ?? '').slice(0, 160), event: !!h.event, count: h.count })),
+    at: new Date(now).toISOString(), days: (total.stats ?? []).map((d) => ({ day: d.day, count: Math.max(0, (d.daily ?? 0) - sum(['new', 'week', 'day'].map((n) => on(`reader-${n}`, d.day)))) })), hours: hours.map((n) => Math.max(0, n)),
+    people: { days: days.map((day) => ({ day, count: on('reader-day', day), fresh: on('reader-new', day) })), week: sum(days.filter((d) => d >= monday).map((d) => on('reader-week', d))), ever: sum((ever.hits ?? []).filter((p) => p.path.endsWith('reader-new')).map((p) => p.count)) },
+    pages: (hits.hits ?? []).filter((p) => !isReader(p)).map((h) => ({ path: h.path.slice(0, 120), title: (h.title ?? '').slice(0, 160), event: !!h.event, count: h.count })),
     systems: await named('systems'), browsers: await named('browsers'), places: await named('locations'), from: await named('toprefs'),
   }
 }

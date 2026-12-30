@@ -3,7 +3,7 @@ import { traffic } from '../scripts/lib/traffic.ts'
 import { problems, rows, type Refresh, type Run } from '../src/monitor/health.ts'
 import { lines } from '../scripts/lib/history.ts'
 import { seal, unseal } from '../src/monitor/lock.ts'
-import { address } from '../src/count.ts'
+import { address, owed } from '../src/count.ts'
 
 const now = Date.parse('2026-12-30T12:00:00Z')
 const r = (more: Partial<Refresh> = {}): Refresh => ({ at: '2026-12-30T11:00:00Z', by: 'schedule', stories: 180, sources: 34, failed: [], ...more })
@@ -62,11 +62,29 @@ test('reads visits for the dashboard, and sends the key only as a header', async
   vi.stubGlobal('fetch', async (u: string, o: { headers: Record<string, string> }) => {
     asked.push(u); expect(u).not.toContain('secret'); expect(o.headers.authorization).toBe('Bearer secret')
     const hourly = Array.from({ length: 24 }, (_, h) => (h === 9 ? 2 : 0))
-    return new Response(JSON.stringify(u.includes('/total') ? { total: 4, stats: [{ day: '2026-12-29', hourly, daily: 2 }, { day: '2026-12-30', hourly, daily: 2 }] } : u.includes('/hits') ? { hits: [{ path: '/home', title: 'home', event: false, count: 3 }] } : { stats: [{ id: 'a', name: '', count: 4 }] }))
+    return new Response(JSON.stringify(u.includes('/total') ? { total: 4, stats: [{ day: '2026-12-29', hourly, daily: 2 }, { day: '2026-12-30', hourly, daily: 2 }] } : u.includes('/hits') ? { hits: u.includes('include_paths') ? [{ path: 'reader-new', title: '', event: true, count: 7 }] : [{ path: '/home', title: 'home', event: false, count: 3 }, ...['new', 'week', 'day'].map((n) => ({ path: `reader-${n}`, title: '', event: true, count: 1, stats: n === 'day' ? [{ day: '2026-12-30', hourly, daily: 2 }] : [] }))] } : { stats: [{ id: 'a', name: '', count: 4 }] }))
   })
   const t = await traffic('secret', now, 0)
   expect(asked[0]).toBe('https://kaps-reporting.goatcounter.com/api/v0/stats/total?start=2026-12-24T12:00:00Z&end=2026-12-30T13:00:00Z')
-  expect([t.hours[9], t.days.length, t.pages[0]!.count, t.places[0]]).toEqual([4, 2, 3, { name: 'Unknown', count: 4 }])
+  expect([t.hours[9], t.days, t.pages.length, t.places[0]]).toEqual([2, [{ day: '2026-12-29', count: 2 }, { day: '2026-12-30', count: 0 }], 1, { name: 'Unknown', count: 4 }])
+  expect(t.people).toEqual({ days: [{ day: '2026-12-29', count: 0, fresh: 0 }, { day: '2026-12-30', count: 2, fresh: 0 }], week: 0, ever: 7 })
   vi.stubGlobal('fetch', async () => new Response('', { status: 403 }))
   await expect(traffic('secret', now, 0)).rejects.toThrow('may not read statistics')
+})
+
+test('each device is counted once ever, once a week and once a day', () => {
+  const thu = new Date(2026, 11, 31, 9), first = owed(thu, {})
+  expect(first.send).toEqual(['reader-new', 'reader-week', 'reader-day'])
+  expect(owed(new Date(2026, 11, 31, 23), first.next).send).toEqual([])
+  const fri = owed(new Date(2027, 0, 1, 0, 5), first.next)
+  expect(fri.send).toEqual(['reader-day'])
+  expect(owed(new Date(2027, 0, 4, 8), fri.next).send).toEqual(['reader-week', 'reader-day'])
+  expect(owed(new Date(2027, 0, 3, 8), fri.next).send).toEqual(['reader-day']) // Sunday still belongs to the same week
+})
+
+test('a refused detail does not lose the other numbers', async () => {
+  vi.stubGlobal('fetch', async (u: string) => (u.includes('include_paths') ? new Response('{"error":"unknown path"}', { status: 400 })
+    : new Response(JSON.stringify(u.includes('/total') ? { total: 1, stats: [{ day: '2026-12-30', daily: 1 }] } : u.includes('/hits') ? { hits: [{ path: 'reader-new', title: '', event: true, count: 2 }] } : { stats: [{ id: 'a', name: 'Android', count: 4 }] }))))
+  const t = await traffic('secret', now, 0)
+  expect([t.people!.ever, t.systems[0]!.name, t.days[0]!.count]).toEqual([2, 'Android', 1])
 })

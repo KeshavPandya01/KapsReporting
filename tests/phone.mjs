@@ -210,6 +210,7 @@ try {
       await start(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(600)
       await p.route('https://api.github.com/**', (r) => r.fulfill({ json: { workflow_runs: [{ id: 8, run_number: 13, event: 'schedule', status: 'completed', conclusion: 'success', created_at: new Date(Date.now() + 60000).toISOString(), html_url: 'https://github.com/x/8' }, { id: 7, run_number: 12, event: 'workflow_dispatch', status: 'completed', conclusion: 'success', created_at: new Date().toISOString(), html_url: 'https://github.com/x/7' }] } }))
       const visits = { at: new Date().toISOString(), days: [3, 0, 4, 9, 6, 14, 23].map((count, n) => ({ day: `2026-12-${24 + n}`, count })), hours: Array.from({ length: 24 }, (_, h) => (h > 6 ? (h * 7) % 11 : 0)),
+        people: { days: [2, 0, 3, 5, 4, 8, 11].map((count, n) => ({ day: `2026-12-${24 + n}`, count, fresh: count >> 1 })), week: 15, ever: 21 },
         pages: [{ path: '/home', title: 'home', count: 20 }, { path: '/browse', title: 'browse', count: 9 }, { path: '/story/openssh-10-7', title: 'OpenSSH 10.7 fixes a flaw, with quite a long headline to wrap', count: 6 }, { path: '/story/abc', title: 'How language models work, a visual guide', count: 3 }, { path: 'save', title: '', event: true, count: 2 }, { path: 'browsed-10-stories', title: '', event: true, count: 1 }],
         systems: [{ name: 'Android', count: 22 }, { name: 'iOS', count: 15 }, { name: 'Windows', count: 3 }], browsers: [{ name: 'Chrome', count: 25 }, { name: 'Safari', count: 15 }], places: [{ name: 'India', count: 40 }], from: [{ name: '(unknown)', count: 40 }] }
       const secret = randomUUID(), at = new Date().toISOString()
@@ -227,9 +228,9 @@ try {
       check('monitoring shows checks that were not due', await p.getByText('Checked, not due yet').count() === 1 && await p.locator('.runs details').count() === 2)
       await p.getByText('1 new, 1 written').click()
       check('a run lists its stories', await p.getByRole('link', { name: 'A written story' }).isVisible() && await p.getByRole('link', { name: 'Open run 12 on GitHub' }).getAttribute('href') === 'https://github.com/x/7')
-      check('monitoring shows visits', await p.locator('.tile', { hasText: 'Visits today' }).innerText().then((t) => t.includes('23')) && await p.getByRole('link', { name: 'OpenSSH 10.7 fixes' }).count() === 1)
+      check('monitoring shows visits', await p.locator('.tile', { hasText: 'People today' }).innerText().then((t) => t.includes('5 new, 6 came back')) && await p.getByRole('link', { name: 'OpenSSH 10.7 fixes' }).count() === 1)
       await p.getByRole('button', { name: /^Sun 27 Dec/ }).click()
-      check('a column shows its number', (await p.locator('.readout').first().innerText()).startsWith('9 visits'), await p.locator('.readout').first().innerText())
+      check('a column shows its number', (await p.locator('.readout').first().innerText()).startsWith('5 people'), await p.locator('.readout').first().innerText())
       check('monitoring fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth))
       await p.screenshot({ path: 'test-results/monitor.png', fullPage: true })
       await p.setViewportSize({ width: 1280, height: 900 }); await p.screenshot({ path: 'test-results/monitor-wide.png', fullPage: true })

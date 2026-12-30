@@ -26,6 +26,8 @@ export type Traffic = {
   /** Visits by hour of the day, all days together. */
   hours: number[]
   pages: { path: string; title: string; event: boolean; count: number }[]
+  /** Different devices, counted by the devices themselves. */
+  people?: { days: { day: string; count: number; fresh: number }[]; week: number; ever: number }
   systems: Named[]; browsers: Named[]; places: Named[]; from: Named[]; problem?: string
 }
 export type History = { refreshes: Refresh[]; traffic?: Traffic }
