@@ -2,6 +2,8 @@
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { randomUUID } from 'node:crypto'
+import { seal } from '../src/monitor/lock.ts'
 
 const server = await preview({ preview: { port: 4179, strictPort: true }, logLevel: 'error' })
 const url = 'http://localhost:4179/'
@@ -179,7 +181,17 @@ try {
     visit('monitor', { viewport: { width: 360, height: 640 } }, async (p, c) => {
       await start(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(600)
       await p.route('https://api.github.com/**', (r) => r.fulfill({ json: { workflow_runs: [] } }))
+      const secret = randomUUID(), at = new Date().toISOString()
+      const box = await seal(JSON.stringify({ refreshes: [{ at, by: 'workflow_dispatch', stories: 190, sources: 34, failed: ['Python: HTTP 500'], written: 25, skipped: 3, tokens: 312000 }] }), secret)
+      await p.route('**/content/status.json', (r) => r.fulfill({ json: box }))
       await p.goto(`${url}monitor.html`)
+      await p.getByLabel('Password').fill('wrong')
+      await p.getByRole('button', { name: 'Open' }).click()
+      await p.getByText('not right').waitFor()
+      check('monitoring shows nothing without the password', !(await p.locator('body').innerText()).includes('breakdowns'))
+      await p.screenshot({ path: 'test-results/monitor-lock.png' })
+      await p.getByLabel('Password').fill(secret)
+      await p.getByRole('button', { name: 'Open' }).click()
       await p.getByRole('heading', { name: 'Latest refreshes' }).waitFor()
       check('monitoring fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth))
       await p.screenshot({ path: 'test-results/monitor.png', fullPage: true })

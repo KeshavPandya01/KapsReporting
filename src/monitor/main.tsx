@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Edition, Written } from '../content/schema.ts'
 import type { Live } from '../content/live.ts'
@@ -7,6 +7,7 @@ import { Mark, NAME } from '../Brand.tsx'
 import { dashboard, isOff, setOff } from '../count.ts'
 import { toPosts } from '../post.ts'
 import { problems, type Refresh } from './health.ts'
+import { unseal, type Box } from './lock.ts'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-600.css'
 import '@fontsource/ibm-plex-sans/latin-400.css'
@@ -20,26 +21,60 @@ const time = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', 
 const number = (n: number) => n.toLocaleString('en-IN')
 
 type Data = { live?: Live; posts: { kind: string; when?: string }[]; refreshes: Refresh[]; failedRuns?: number }
-async function load(): Promise<Data> {
-  const get = (f: string) => fetch(`content/${f}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)
-  const [live, written, status, index, runs] = await Promise.all([get('live.json') as Promise<Live | undefined>, get('written.json'), get('status.json'), get('index.json'),
+const get = (f: string) => fetch(`content/${f}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)
+const KEY = 'monitor-password'
+const remembered = () => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } }
+const remember = (p: string) => { try { if (p) localStorage.setItem(KEY, p); else localStorage.removeItem(KEY) } catch { /* private window: ask again next time */ } }
+
+/** The history, 'none' when the site has no locked history yet, or undefined for a wrong password. */
+async function open(password: string): Promise<Refresh[] | 'none' | undefined> {
+  const box = await get('status.json') as Box | undefined
+  if (!box?.data) return 'none'
+  const text = await unseal(box, password)
+  return text === undefined ? undefined : JSON.parse(text).refreshes
+}
+
+async function load(password: string): Promise<Data> {
+  const [live, written, status, index, runs] = await Promise.all([get('live.json') as Promise<Live | undefined>, get('written.json'), open(password), get('index.json'),
     fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=50`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)])
   const editions = (await Promise.all(((index?.days ?? []) as string[]).filter((d) => Date.now() - Date.parse(d) < 7 * 86_400_000).map((d) => get(`${d}.json`)))).filter(Boolean) as Edition[]
   return {
-    live, refreshes: status?.refreshes ?? [], posts: toPosts(editions, live?.items ?? [], (written?.items ?? []) as Written[]),
+    live, refreshes: Array.isArray(status) ? status : [], posts: toPosts(editions, live?.items ?? [], (written?.items ?? []) as Written[]),
     failedRuns: runs?.workflow_runs.filter((r: { conclusion: string | null; created_at: string }) => r.conclusion === 'failure' && Date.now() - Date.parse(r.created_at) < 86_400_000).length,
   }
 }
 
-function Monitor() {
+function Gate() {
+  const [password, setPassword] = useState('')
+  const [state, setState] = useState<'ask' | 'checking' | 'wrong' | 'none' | 'in'>(remembered() ? 'checking' : 'ask')
+  const [typed, setTyped] = useState('')
+  const attempt = async (p: string) => {
+    setState('checking')
+    const got = await open(p)
+    if (Array.isArray(got)) { remember(p); setPassword(p); setState('in') } else { if (!got) remember(''); setState(got === 'none' ? 'none' : 'wrong') }
+  }
+  useEffect(() => { if (remembered()) void attempt(remembered()) }, [])
+  if (state === 'in') return <Monitor password={password} onLock={() => { remember(''); setPassword(''); setTyped(''); setState('ask') }} />
+  return (
+    <form onSubmit={(e: FormEvent) => { e.preventDefault(); if (typed) void attempt(typed) }}>
+      <h1>Private page</h1>
+      <input type="text" name="username" autoComplete="username" value="monitor" readOnly hidden />
+      <label>Password<input type="password" autoComplete="current-password" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+      <button className="more" disabled={state === 'checking'}>{state === 'checking' ? 'Checking' : 'Open'}</button>
+      <p role="status">{state === 'wrong' ? 'That password is not right.' : state === 'none' ? 'Nothing to open yet. The page starts working after a refresh with a password set.' : ''}</p>
+    </form>
+  )
+}
+
+function Monitor({ password, onLock }: { password: string; onLock: () => void }) {
   const [data, setData] = useState<Data>()
   const [off, setOffState] = useState(isOff)
   useEffect(() => {
-    const go = () => { if (!document.hidden) load().then(setData) }
+    const go = () => { if (!document.hidden) load(password).then(setData) }
     go()
     const t = setInterval(go, 5 * 60_000)
     return () => clearInterval(t)
-  }, [])
+  }, [password])
   if (!data) return <p className="dim">Checking</p>
   const { live, posts, refreshes } = data
   const wrong = problems(refreshes, live?.updated, data.failedRuns ?? 0)
@@ -77,9 +112,10 @@ function Monitor() {
       {!refreshes.length && <p className="dim">The history starts with the next refresh.</p>}
       {refreshes.length > 0 && <table className="runs"><thead><tr><th>When</th><th>Started</th><th>Sources</th><th>Written</th></tr></thead>
         <tbody>{refreshes.slice(0, 20).map((r) => <tr key={r.at}><td>{time(r.at)}</td><td>{BY[r.by] ?? r.by}</td><td className={r.failed.length ? 'mark' : undefined}>{r.sources - r.failed.length} of {r.sources}</td><td>{r.written ?? 0}</td></tr>)}</tbody></table>}
+      <p><button className="switch" onClick={onLock}>Lock this page</button></p>
       {!!refreshes[0]?.failed.length && <><h3>Not readable last time</h3><ul>{refreshes[0].failed.map((f) => <li key={f}>{f}</li>)}</ul></>}
     </>
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><article><p className="brand"><Mark /><a href="./">{NAME}</a></p><Monitor /></article></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><article><p className="brand"><Mark /><a href="./">{NAME}</a></p><Gate /></article></StrictMode>)

@@ -54,7 +54,7 @@ if (!items.length) { console.error('Nothing found, keeping the old feed'); proce
 writeFileSync(new URL('../public/content/live.json', import.meta.url), JSON.stringify({ updated: now.toISOString(), items }) + '\n')
 writeFileSync(new URL('../public/content/older.json', import.meta.url), JSON.stringify({ updated: now.toISOString(), items: older }) + '\n')
 const missed = failed.filter((f) => !f.startsWith('previous'))
-begin({ at: now.toISOString(), by: process.env.GITHUB_EVENT_NAME ?? 'a computer', stories: items.length, sources: jobs.length, failed: missed.map((f) => f.slice(0, 160)) },
+await begin({ at: now.toISOString(), by: process.env.GITHUB_EVENT_NAME ?? 'a computer', stories: items.length, sources: jobs.length, failed: missed.map((f) => f.slice(0, 160)) },
   previous ? await read(previous.replace('live.json', 'status.json')).catch(() => '') : undefined)
 console.log(`${items.length} live cards from ${jobs.length - missed.length} of ${jobs.length} sources`)
 if (failed.length) console.error(`Could not read:\n  ${failed.join('\n  ')}`)

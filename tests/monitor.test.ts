@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { problems, type Refresh } from '../src/monitor/health.ts'
 import { lines } from '../scripts/lib/history.ts'
+import { seal, unseal } from '../src/monitor/lock.ts'
 import { address } from '../src/count.ts'
 
 const now = Date.parse('2026-12-30T12:00:00Z')
@@ -31,4 +32,12 @@ test('counting sends the screen, never anything about the person', () => {
 test('a missing or broken history counts as empty', () => {
   for (const t of [undefined, '', '{}', '<html>', '{"refreshes":5}']) expect(lines(t)).toEqual([])
   expect(lines(JSON.stringify({ refreshes: [r()] }))).toHaveLength(1)
+})
+
+test('the locked history opens only with its password', async () => {
+  const word = crypto.randomUUID(), box = await seal('{"refreshes":[]}', word)
+  expect(JSON.stringify(box)).not.toContain('refreshes')
+  expect(await unseal(box, word)).toBe('{"refreshes":[]}')
+  expect(await unseal(box, `${word}x`)).toBeUndefined()
+  expect(await unseal({ ...box, data: 'AAAA' }, word)).toBeUndefined()
 })
