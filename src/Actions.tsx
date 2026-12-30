@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bookmark, BookmarkCheck, Check, Share2 } from 'lucide-react'
 import type { Post } from './post.ts'
+import { count } from './count.ts'
 import { toggle, useSaved } from './saved.ts'
 
 const SITE = 'https://keshavpandya01.github.io/KapsReporting/'
@@ -13,6 +14,7 @@ export function Actions({ post }: { post: Post }) {
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 2500); return () => clearTimeout(t) }, [note])
   const share = async () => {
     const url = linkTo(post.id)
+    count('share', undefined, true)
     if (navigator.share) {
       try { await navigator.share({ title: post.headline, text: post.headline, url }); return }
       catch (e) { if ((e as Error).name === 'AbortError') return } // closed the share sheet
@@ -21,7 +23,7 @@ export function Actions({ post }: { post: Post }) {
   }
   return (
     <div className="actions">
-      <button aria-pressed={saved} onClick={() => toggle(post)}>{saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}<span>{saved ? 'Saved' : 'Save'}</span></button>
+      <button aria-pressed={saved} onClick={() => { if (!saved) count('save', undefined, true); toggle(post) }}>{saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}<span>{saved ? 'Saved' : 'Save'}</span></button>
       <button onClick={share}>{note === 'Link copied' ? <Check size={20} /> : <Share2 size={20} />}<span aria-live="polite">{note || 'Share'}</span></button>
     </div>
   )

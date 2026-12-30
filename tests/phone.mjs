@@ -176,6 +176,16 @@ try {
       }, ids)
       check('every shared story opens, fits and has a source', wide.length === 0, wide.join(' '))
     }),
+    visit('monitor', { viewport: { width: 360, height: 640 } }, async (p, c) => {
+      await start(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(600)
+      await p.route('https://api.github.com/**', (r) => r.fulfill({ json: { workflow_runs: [] } }))
+      await p.goto(`${url}monitor.html`)
+      await p.getByRole('heading', { name: 'Latest refreshes' }).waitFor()
+      check('monitoring fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth))
+      await p.screenshot({ path: 'test-results/monitor.png', fullPage: true })
+      await c.setOffline(true); await p.goto(url)
+      check('monitoring does not replace the offline app', await p.locator(list).first().isVisible().catch(() => false) || await p.waitForSelector(list, { timeout: 4000 }).then(() => true, () => false))
+    }),
     visit('calm', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, async (p) => {
       await start(p)
       await tab(p, 'Browse')

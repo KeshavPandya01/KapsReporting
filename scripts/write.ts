@@ -11,6 +11,7 @@ import { words } from '../src/related.ts'
 import { key } from '../src/key.ts'
 import type { LiveItem } from '../src/content/live.ts'
 import { plainProblems } from './lib/facts.ts'
+import { add } from './lib/history.ts'
 import { plain } from './lib/feeds.ts'
 import { each, read as fetchText, reason } from './lib/sources.ts'
 
@@ -176,7 +177,11 @@ await each(feed().filter((p) => done.get(p.id)?.story && done.get(p.id)!.same ==
     if (home) console.log(`joined    ${describe(p)} -> ${describe(home)}`)
   } catch (e) { console.log(`not compared ${describe(p)}: ${reason(e)}`) }
 }, 3)
+const tally = () => { const all = [...done.values()]; return [all.filter((w) => w.story).length, all.filter((w) => w.skip).length] as const }
+const [w0, s0] = tally()
 await each(waiting.slice(0, MOST), write, 4)
 finish()
+const [w1, s1] = tally()
+if (used.in || stop) add({ written: w1 - w0, skipped: s1 - s0, waiting: waiting.length, tokens: used.in + used.out, ...(stop && { stopped: stop }) })
 if (stop) console.log(`Stopped early: ${stop}`)
 console.log(`${waiting.length} were waiting. Used ${used.in} new tokens in, ${used.cached} cached, ${used.out} out (about $${used.usd.toFixed(2)} at API prices).`)

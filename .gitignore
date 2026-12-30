@@ -7,3 +7,4 @@ test-results/
 public/content/live.json
 public/content/older.json
 public/content/written.json
+public/content/status.json

@@ -11,4 +11,6 @@ const fileList: Plugin = {
   },
 }
 
-export default defineConfig({ base: './', plugins: [react(), fileList], test: { include: ['tests/**/*.test.ts'] } })
+export default defineConfig({ base: './', plugins: [react(), fileList],
+  build: { rolldownOptions: { input: process.argv.some((a) => a.includes('one-file')) ? 'index.html' : ['index.html', 'monitor.html'] } },
+  test: { include: ['tests/**/*.test.ts'] } })

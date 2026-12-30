@@ -32,6 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== location.origin) return
+  if (url.href.startsWith(at('monitor.html')) || url.href.startsWith(at('content/status.json'))) return // must never replace the app's saved page
   if (url.href.startsWith(at('s/'))) return // small pages for shared links, always from the network
   if (url.href.startsWith(at('assets/'))) {
     event.respondWith(saved(request).then((hit) => hit ?? fetch(request).then((r) => save(request, r))))

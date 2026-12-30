@@ -7,6 +7,7 @@ import { useSaved } from './saved.ts'
 import { Article } from './Article.tsx'
 import { Feed } from './Feed.tsx'
 import { Headlines } from './Headlines.tsx'
+import { count } from './count.ts'
 import { calm } from './calm.ts'
 import { Mark, NAME } from './Brand.tsx'
 import { Tabs, TABS, type Tab } from './Tabs.tsx'
@@ -93,6 +94,11 @@ export function App() {
   const missing = !!news && !!wanted && !story
   useEffect(() => { if (missing && !older) loadOlder().then(setOlder, () => setOlder([])) }, [missing, older])
   if (story && story !== shown) setShown(story)
+  const reading = story?.id
+  useEffect(() => { if (!openId || !wanted) count(`/${tab}`, tab) }, [tab, !!wanted])
+  useEffect(() => { if (story) count(`/story/${story.id}`, story.headline) }, [reading])
+  useEffect(() => { if (failed) count('news-did-not-load', undefined, true) }, [failed])
+  useEffect(() => { if (seen === 9 || seen === 24) count(`browsed-${seen + 1}-stories`, undefined, true) }, [seen])
   const opener = useRef<Element | null>(null)
   useEffect(() => {
     if (story) {
