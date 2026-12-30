@@ -12,6 +12,7 @@ import { key } from '../src/key.ts'
 import type { LiveItem } from '../src/content/live.ts'
 import { plainProblems } from './lib/facts.ts'
 import { add } from './lib/history.ts'
+import type { Line } from '../src/monitor/health.ts'
 import { plain } from './lib/feeds.ts'
 import { each, read as fetchText, reason } from './lib/sources.ts'
 
@@ -132,11 +133,13 @@ async function sameAs(p: Post): Promise<Post | undefined> {
 }
 const describe = (p: Post) => `${p.headline.slice(0, 60)}`
 
+const did = { wrote: [] as Line[], left: [] as Line[], unsure: [] as Line[] }
+
 async function write(p: Post): Promise<void> {
   const url = p.sources[0]!.url, site = new URL(url).hostname.replace(/^www\./, '')
   try {
     const home = await sameAs(p), same = home?.id ?? ''
-    if (home?.when) { done.set(p.id, { id: p.id, at: p.at, same }); console.log(`joined    ${describe(p)} -> ${describe(home)}`); return }
+    if (home?.when) { done.set(p.id, { id: p.id, at: p.at, same }); did.left.push({ id: home.id, title: p.headline, why: 'Same event as another story' }); console.log(`joined    ${describe(p)} -> ${describe(home)}`); return }
     const official = RECORDS.has(p.kind)
     const text = official ? await record(records.get(p.id)!) : await article(url)
     const about = `Published ${p.at.slice(0, 10)} at ${site}. Title: ${p.headline}\n\n<article>\n${text}\n</article>`
@@ -147,7 +150,7 @@ async function write(p: Post): Promise<void> {
       return [...plainProblems(words.replace(/[{}[\]"]/g, ' '), known), ...(await ask(CHECKER, verdict, `${about}\n\n<breakdown>\n${words}\n</breakdown>`)).problems]
     }
     let d = await ask(WRITER, draft, about)
-    if (d.skip && !official) { done.set(p.id, { id: p.id, at: p.at, skip: true }); console.log(`skipped   ${p.headline}`); return }
+    if (d.skip && !official) { done.set(p.id, { id: p.id, at: p.at, skip: true }); did.left.push({ title: p.headline, why: 'Opinion, marketing or nothing to learn from' }); console.log(`skipped   ${p.headline}`); return }
     let wrong = await problems(d)
     const first = wrong.length
     if (wrong.length) {
@@ -162,10 +165,12 @@ async function write(p: Post): Promise<void> {
       steps: steps.map(({ note, ...x }) => ({ ...x, ...(note && { note }) })), check: { list: check }, timeline: { items: timeline }, sources: p.sources,
     })
     done.set(p.id, { id: p.id, at: p.at, story: full, same })
+    did.wrote.push({ id: p.id, title: full.headline })
     console.log(`written   ${full.headline}${first ? ` (${first} corrected)` : ''}`)
   } catch (e) {
     if (stop) return // not the story's fault, so it doesn't count as a try
     done.set(p.id, { id: p.id, at: p.at, tries: (done.get(p.id)?.tries ?? 0) + 1 })
+    did.unsure.push({ id: p.id, title: p.headline, why: reason(e).slice(0, 160) })
     console.log(`kept short ${p.headline}: ${reason(e).slice(0, 220)}`)
   }
 }
@@ -182,7 +187,7 @@ const [w0, s0] = tally()
 await each(waiting.slice(0, MOST), write, 4)
 finish()
 const [w1, s1] = tally()
-if (used.in || stop) await add({ written: w1 - w0, skipped: s1 - s0, waiting: waiting.length, tokens: used.in + used.out, ...(stop && { stopped: stop }) })
+if (used.in || stop) await add({ ...did, written: w1 - w0, skipped: s1 - s0, waiting: waiting.length, tokens: used.in + used.out, ...(stop && { stopped: stop }) })
 if (stop) console.log(`Stopped early: ${stop}`)
 // The job's log is public, so what it cost is only in the locked history.
 if (process.env.CI) console.log(`${waiting.length} were waiting.`)

@@ -16,7 +16,9 @@ async function unlocked(text: string): Promise<string | undefined> {
 }
 const load = () => (existsSync(file) ? lines(readFileSync(file, 'utf8')) : [])
 async function save(list: Refresh[]) {
-  const text = JSON.stringify({ refreshes: list.slice(0, 200) })
+  // Story lists are the bulk of it, so only the newest 40 keep theirs.
+  const slim = list.slice(0, 200).map((r, n) => { if (n < 40) return r; const { fresh: _f, wrote: _w, left: _l, unsure: _u, ...rest } = r; return rest })
+  const text = JSON.stringify({ refreshes: slim })
   mkdirSync(folder, { recursive: true })
   writeFileSync(file, text + '\n')
   if (password) writeFileSync(site, JSON.stringify(await seal(text, password)) + '\n')

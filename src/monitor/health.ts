@@ -11,6 +11,31 @@ export type Refresh = {
   waiting?: number
   tokens?: number
   stopped?: string
+  /** The GitHub run that made it. */
+  run?: { id: number; number: number }
+  /** Which stories it brought in, and what the writer did. Kept for the newest refreshes only. */
+  fresh?: Line[]
+  wrote?: Line[]
+  left?: Line[]
+  unsure?: Line[]
+}
+export type Line = { id?: string; title: string; why?: string }
+export type Run = { id: number; run_number: number; event: string; status: string; conclusion: string | null; created_at: string; html_url: string }
+export type Row = { at: string; by: string; run?: Run; refresh?: Refresh; result: string; bad?: boolean }
+
+/** Every GitHub run beside what it produced, newest first. */
+export function rows(list: Refresh[], runs: Run[]): Row[] {
+  const by = new Map(runs.map((r) => [r.id, r]))
+  const first = list.filter((r) => r.run).at(-1)?.at // before this, refreshes didn't note their run
+  const seen = new Set(list.map((r) => r.run?.id))
+  const said = (r: Refresh) => [r.fresh && `${r.fresh.length} new`, r.written !== undefined && `${r.written} written`].filter(Boolean).join(', ') || 'Refreshed'
+  return [
+    ...list.map((r): Row => { const run = r.run && by.get(r.run.id), bad = run?.conclusion === 'failure'; return { at: r.at, by: r.by, run, refresh: r, result: bad ? 'Failed before going online' : said(r), bad } }),
+    ...runs.filter((r) => first && r.created_at >= first && !seen.has(r.id)).map((r): Row => ({
+      at: r.created_at, by: r.event, run: r, bad: r.conclusion === 'failure',
+      result: r.status !== 'completed' ? 'Running now' : r.conclusion === 'success' ? 'Checked, not due yet' : r.conclusion === 'failure' ? 'Failed' : 'Stopped',
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at))
 }
 export type Problem = { what: string; todo: string }
 const hours = (ms: number) => ms / 3_600_000

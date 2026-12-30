@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { problems, type Refresh } from '../src/monitor/health.ts'
+import { problems, rows, type Refresh, type Run } from '../src/monitor/health.ts'
 import { lines } from '../scripts/lib/history.ts'
 import { seal, unseal } from '../src/monitor/lock.ts'
 import { address } from '../src/count.ts'
@@ -40,4 +40,13 @@ test('the locked history opens only with its password', async () => {
   expect(await unseal(box, word)).toBe('{"refreshes":[]}')
   expect(await unseal(box, `${word}x`)).toBeUndefined()
   expect(await unseal({ ...box, data: 'AAAA' }, word)).toBeUndefined()
+})
+
+test('each GitHub run is shown beside what it produced', () => {
+  const run = (id: number, at: string, conclusion: string | null = 'success'): Run => ({ id, run_number: id, event: 'schedule', status: conclusion ? 'completed' : 'in_progress', conclusion, created_at: at, html_url: 'https://github.com/x' })
+  const list = [r({ at: '2026-12-30T11:00:00Z', run: { id: 5, number: 5 }, fresh: [{ title: 'a' }], written: 3 }), r({ at: '2026-12-30T09:00:00Z' })]
+  const got = rows(list, [run(8, '2026-12-30T11:50:00Z', null), run(7, '2026-12-30T11:40:00Z', 'failure'), run(6, '2026-12-30T11:20:00Z'), run(5, '2026-12-30T10:59:00Z'), run(1, '2026-12-30T08:00:00Z')])
+  expect(got.map((x) => x.result)).toEqual(['Running now', 'Failed', 'Checked, not due yet', '1 new, 3 written', 'Refreshed'])
+  expect(got[3]!.run!.id).toBe(5)
+  expect(rows(list, [run(5, '2026-12-30T10:59:00Z', 'failure')])[0]).toMatchObject({ bad: true, result: 'Failed before going online' })
 })

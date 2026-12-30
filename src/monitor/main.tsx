@@ -6,7 +6,7 @@ import { ago } from '../ago.ts'
 import { Mark, NAME } from '../Brand.tsx'
 import { dashboard, isOff, setOff } from '../count.ts'
 import { toPosts } from '../post.ts'
-import { problems, type Refresh } from './health.ts'
+import { problems, rows, type Line, type Refresh, type Row, type Run } from './health.ts'
 import { unseal, type Box } from './lock.ts'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-600.css'
@@ -18,9 +18,9 @@ const REPO = 'KeshavPandya01/KapsReporting'
 const WORKFLOW = `https://github.com/${REPO}/actions/workflows/live.yml`
 const BY: Record<string, string> = { schedule: 'By itself', workflow_dispatch: 'By hand', push: 'Code change' }
 const time = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at))
-const number = (n: number) => n.toLocaleString('en-IN')
+const digits = (n: number) => n.toLocaleString('en-IN')
 
-type Data = { live?: Live; posts: { kind: string; when?: string }[]; refreshes: Refresh[]; failedRuns?: number }
+type Data = { live?: Live; posts: { kind: string; when?: string }[]; refreshes: Refresh[]; runs?: Run[] }
 const get = (f: string) => fetch(`content/${f}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)
 const KEY = 'monitor-password'
 const remembered = () => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } }
@@ -40,8 +40,26 @@ async function load(password: string): Promise<Data> {
   const editions = (await Promise.all(((index?.days ?? []) as string[]).filter((d) => Date.now() - Date.parse(d) < 7 * 86_400_000).map((d) => get(`${d}.json`)))).filter(Boolean) as Edition[]
   return {
     live, refreshes: Array.isArray(status) ? status : [], posts: toPosts(editions, live?.items ?? [], (written?.items ?? []) as Written[]),
-    failedRuns: runs?.workflow_runs.filter((r: { conclusion: string | null; created_at: string }) => r.conclusion === 'failure' && Date.now() - Date.parse(r.created_at) < 86_400_000).length,
+    runs: runs?.workflow_runs,
   }
+}
+
+const Stories = ({ title, list }: { title: string; list?: Line[] }) => (list?.length ? (
+  <><h3>{title}, {list.length}</h3><ul>{list.map((x, n) => <li key={n}>{x.id ? <a href={`./#${x.id}`} target="_blank" rel="noreferrer">{x.title}</a> : x.title}{x.why && <span className="dim">. {x.why}</span>}</li>)}</ul></>
+) : null)
+
+function RunRow({ row: { at, by, run, refresh: r, result, bad } }: { row: Row }) {
+  const number = run?.run_number ?? r?.run?.number, link = run?.html_url ?? (r?.run && `https://github.com/${REPO}/actions/runs/${r.run.id}`)
+  return (
+    <details>
+      <summary><span>{time(at)}<span className="dim">{BY[by] ?? by}</span></span><span className={bad ? 'mark' : undefined}>{result}</span></summary>
+      {link && <p><a href={link} target="_blank" rel="noreferrer">Open run {number} on GitHub</a></p>}
+      {r && <p>{r.stories} reports from {r.sources - r.failed.length} of {r.sources} sources{r.tokens ? `, ${digits(r.tokens)} Claude tokens` : ''}.</p>}
+      {r && <><Stories title="Breakdowns written" list={r.wrote} /><Stories title="New in the feed" list={r.fresh} /><Stories title="Left out" list={r.left} /><Stories title="Kept short, facts not confirmed" list={r.unsure} /></>}
+      {!!r?.failed.length && <><h3>Sources not readable</h3><ul>{r.failed.map((f) => <li key={f}>{f}</li>)}</ul></>}
+      {r && !r.fresh && !r.wrote && <p className="dim">This run is from before story lists were kept.</p>}
+    </details>
+  )
 }
 
 function Gate() {
@@ -77,7 +95,7 @@ function Monitor({ password, onLock }: { password: string; onLock: () => void })
   }, [password])
   if (!data) return <p className="dim">Checking</p>
   const { live, posts, refreshes } = data
-  const wrong = problems(refreshes, live?.updated, data.failedRuns ?? 0)
+  const wrong = problems(refreshes, live?.updated, data.runs?.filter((r) => r.conclusion === 'failure' && Date.now() - Date.parse(r.created_at) < 86_400_000).length ?? 0)
   const full = posts.filter((p) => p.when).length
   const kinds = [...new Set(posts.map((p) => p.kind))].map((k) => { const all = posts.filter((p) => p.kind === k); return { k, all: all.length, full: all.filter((p) => p.when).length } }).sort((a, b) => b.all - a.all)
   const day = refreshes.filter((r) => Date.now() - Date.parse(r.at) < 86_400_000)
@@ -86,7 +104,7 @@ function Monitor({ password, onLock }: { password: string; onLock: () => void })
     <>
       <h1 className={wrong.length ? 'mark' : undefined}>{wrong.length ? `${wrong.length} ${wrong.length === 1 ? 'thing needs' : 'things need'} attention` : 'Everything is working'}</h1>
       {wrong.length > 0 && <ul>{wrong.map((p) => <li key={p.what}><strong>{p.what}</strong> {p.todo}</li>)}</ul>}
-      {data.failedRuns === undefined && <p className="dim">GitHub didn’t answer, so failed refreshes can’t be shown right now.</p>}
+      {!data.runs && <p className="dim">GitHub didn’t answer, so failed refreshes can’t be shown right now.</p>}
 
       <h2>Readers</h2>
       {dashboard
@@ -100,7 +118,7 @@ function Monitor({ password, onLock }: { password: string; onLock: () => void })
         <div><dt>Stories</dt><dd>{posts.length} from the last 7 days</dd></div>
         <div><dt>Full breakdowns</dt><dd>{full} of {posts.length}</dd></div>
         <div><dt>Refreshes</dt><dd>{day.length} in the last 24 hours, {day.filter((r) => r.by === 'schedule').length} started by itself</dd></div>
-        <div><dt>Claude</dt><dd>{number(sum((r) => r.tokens))} new tokens for {sum((r) => r.written)} breakdowns in the last 24 hours</dd></div>
+        <div><dt>Claude</dt><dd>{digits(sum((r) => r.tokens))} new tokens for {sum((r) => r.written)} breakdowns in the last 24 hours</dd></div>
       </dl>
       <p><a href={WORKFLOW} target="_blank" rel="noreferrer">Open the workflow page</a></p>
 
@@ -109,11 +127,9 @@ function Monitor({ password, onLock }: { password: string; onLock: () => void })
         <tbody>{kinds.map((x) => <tr key={x.k}><td>{x.k}</td><td>{x.all}</td><td>{x.full}</td></tr>)}</tbody></table>
 
       <h2>Latest refreshes</h2>
-      {!refreshes.length && <p className="dim">The history starts with the next refresh.</p>}
-      {refreshes.length > 0 && <table className="runs"><thead><tr><th>When</th><th>Started</th><th>Sources</th><th>Written</th></tr></thead>
-        <tbody>{refreshes.slice(0, 20).map((r) => <tr key={r.at}><td>{time(r.at)}</td><td>{BY[r.by] ?? r.by}</td><td className={r.failed.length ? 'mark' : undefined}>{r.sources - r.failed.length} of {r.sources}</td><td>{r.written ?? 0}</td></tr>)}</tbody></table>}
+      <p className="dim">Tap one to see which stories it produced.</p>
+      <div className="runs">{rows(refreshes, data.runs ?? []).slice(0, 40).map((x) => <RunRow key={x.run?.id ?? x.at} row={x} />)}</div>
       <p><button className="switch" onClick={onLock}>Lock this page</button></p>
-      {!!refreshes[0]?.failed.length && <><h3>Not readable last time</h3><ul>{refreshes[0].failed.map((f) => <li key={f}>{f}</li>)}</ul></>}
     </>
   )
 }

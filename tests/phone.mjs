@@ -180,9 +180,9 @@ try {
     }),
     visit('monitor', { viewport: { width: 360, height: 640 } }, async (p, c) => {
       await start(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(600)
-      await p.route('https://api.github.com/**', (r) => r.fulfill({ json: { workflow_runs: [] } }))
+      await p.route('https://api.github.com/**', (r) => r.fulfill({ json: { workflow_runs: [{ id: 8, run_number: 13, event: 'schedule', status: 'completed', conclusion: 'success', created_at: new Date(Date.now() + 60000).toISOString(), html_url: 'https://github.com/x/8' }, { id: 7, run_number: 12, event: 'workflow_dispatch', status: 'completed', conclusion: 'success', created_at: new Date().toISOString(), html_url: 'https://github.com/x/7' }] } }))
       const secret = randomUUID(), at = new Date().toISOString()
-      const box = await seal(JSON.stringify({ refreshes: [{ at, by: 'workflow_dispatch', stories: 190, sources: 34, failed: ['Python: HTTP 500'], written: 25, skipped: 3, tokens: 312000 }] }), secret)
+      const box = await seal(JSON.stringify({ refreshes: [{ at, by: 'workflow_dispatch', stories: 190, sources: 34, failed: ['Python: HTTP 500'], written: 1, skipped: 1, tokens: 312000, run: { id: 7, number: 12 }, fresh: [{ id: 'openssh-10-7', title: 'A new story with quite a long headline to wrap' }], wrote: [{ id: 'openssh-10-7', title: 'A written story' }], left: [{ title: 'An opinion', why: 'Opinion' }] }] }), secret)
       await p.route('**/content/status.json', (r) => r.fulfill({ json: box }))
       await p.goto(`${url}monitor.html`)
       await p.getByLabel('Password').fill('wrong')
@@ -193,6 +193,9 @@ try {
       await p.getByLabel('Password').fill(secret)
       await p.getByRole('button', { name: 'Open' }).click()
       await p.getByRole('heading', { name: 'Latest refreshes' }).waitFor()
+      check('monitoring shows checks that were not due', await p.getByText('Checked, not due yet').count() === 1 && await p.locator('.runs details').count() === 2)
+      await p.getByText('1 new, 1 written').click()
+      check('a run lists its stories', await p.getByRole('link', { name: 'A written story' }).isVisible() && await p.getByRole('link', { name: 'Open run 12 on GitHub' }).getAttribute('href') === 'https://github.com/x/7')
       check('monitoring fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth))
       await p.screenshot({ path: 'test-results/monitor.png', fullPage: true })
       await c.setOffline(true); await p.goto(url)
