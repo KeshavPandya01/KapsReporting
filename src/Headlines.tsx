@@ -1,6 +1,7 @@
-import { useDeferredValue, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Search } from 'lucide-react'
 import { whenOf, type Post } from './post.ts'
+import { calm } from './calm.ts'
 import { ago } from './ago.ts'
 import { useSaved } from './saved.ts'
 import { search } from './search.ts'
@@ -27,26 +28,51 @@ export function Headlines({ view, here, active, posts, updated, onOpen }: { view
   const fresh = (list: Post[]) => list.filter((p) => Date.now() - Date.parse(p.at) < 86_400_000)
   const matches = view === 'saved' ? saved : view === 'search' ? search(posts, query) : pick(name, posts)
   const found = today ? fresh(matches) : matches
-  const again = () => setShown(STEP)
-  const day = <button aria-pressed={today} onClick={() => { setToday(!today); again() }}>24 hours</button>
+  const box = useRef<HTMLElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
+  // The filters leave while you read down the list, and return as soon as you scroll up.
+  const [away, setAway] = useState(false)
+  const last = useRef(0)
+  const scrolled = () => {
+    const y = Math.max(0, box.current!.scrollTop)
+    if (Math.abs(y - last.current) < 8) return
+    setAway(y > last.current && y > 120)
+    last.current = y
+  }
+  // A new choice always starts from its first story.
+  const again = () => { setShown(STEP); setAway(false); last.current = 0; box.current!.scrollTop = 0 }
+  const choose = (e: MouseEvent<HTMLButtonElement>, change: () => void) => {
+    const row = e.currentTarget.parentElement!, b = e.currentTarget
+    row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: calm() ? 'auto' : 'smooth' })
+    change(); again()
+  }
+  // Loads more before the end comes into sight. The button stays for keyboards and screen readers.
+  const left = found.length - shown
+  useEffect(() => {
+    if (!more.current) return
+    const o = new IntersectionObserver(([e]) => { if (e!.isIntersecting) setShown((n) => n + STEP) }, { root: box.current, rootMargin: '0px 0px 500px' })
+    o.observe(more.current)
+    return () => o.disconnect()
+  }, [left])
+  const day = <button aria-pressed={today} onClick={(e) => choose(e, () => setToday(!today))}>24 hours</button>
   return (
-    <main className={here ? 'view here' : 'view'} id={view} inert={!active} aria-label={{ home: 'Home', search: 'Search', saved: 'Saved' }[view]}>
+    <main ref={box} onScroll={scrolled} className={here ? 'view here' : 'view'} id={view} inert={!active} aria-label={{ home: 'Home', search: 'Search', saved: 'Saved' }[view]}>
      <div className="headlines">
       {view === 'home' && <>
         <p className="dim">{posts.length} stories from the last 7 days{updated && `, updated ${ago(updated)}`}.</p>
-        <div className="picks" role="group" aria-label="Show">
+        <div className={away ? 'tools away' : 'tools'}><div className="picks" role="group" aria-label="Show">
           {day}
-          {PICKS.filter((p) => posts.some(p.has)).map(({ name: n }) => <button key={n} aria-pressed={n === name} onClick={() => { setName(n); again() }}>{n}</button>)}
-        </div>
+          {PICKS.filter((p) => posts.some(p.has)).map(({ name: n }) => <button key={n} aria-pressed={n === name} onClick={(e) => choose(e, () => setName(n))}>{n}</button>)}
+        </div></div>
       </>}
-      {view === 'search' && <>
+      {view === 'search' && <div className={away ? 'tools away' : 'tools'}>
         <div className="search">
           <Search size={18} aria-hidden="true" />
           <input type="search" value={typed} onChange={(e) => { setTyped(e.target.value); again() }} placeholder="Search the news" aria-label="Search the news" enterKeyHint="search" autoComplete="off"
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
         </div>
         <div className="picks" role="group" aria-label="Show">{day}</div>
-      </>}
+      </div>}
       {view === 'saved' && <h2>Saved</h2>}
       {(query || today) && <p className="dim" role="status">{found.length === 1 ? '1 story' : `${found.length || 'No'} stories`}{query && ` about “${query}”`}{today && ' in the last 24 hours'}.</p>}
       {today && !found.length && matches.length > 0 && <button className="show" onClick={() => setToday(false)}>See {matches.length} from the last 7 days</button>}
@@ -65,7 +91,7 @@ export function Headlines({ view, here, active, posts, updated, onOpen }: { view
           </li>
         ))}
       </ol>
-      {found.length > shown && <button className="show" onClick={() => setShown(shown + STEP)}>Show {Math.min(STEP, found.length - shown)} more</button>}
+      {left > 0 && <button ref={more} className="show" onClick={() => setShown(shown + STEP)}>Show {Math.min(STEP, left)} more</button>}
      </div>
     </main>
   )
