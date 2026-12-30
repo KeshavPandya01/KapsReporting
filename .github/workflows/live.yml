@@ -68,3 +68,19 @@ jobs:
     steps:
       - id: site
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  # Tells healthchecks.io that a refresh worked. If it hears nothing for too long, it emails the owner, even when GitHub never starts a run.
+  report:
+    needs: [due, build, deploy]
+    if: always() && needs.due.outputs.go == 'true' && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - env:
+          PING: ${{ secrets.HEALTHCHECK_URL }}
+          RESULT: ${{ needs.deploy.result }}
+        run: |
+          [ -n "$PING" ] || { echo "No HEALTHCHECK_URL secret, so no missed-refresh emails."; exit 0; }
+          case "$PING" in https://hc-ping.com/*) ;; *) echo "HEALTHCHECK_URL should start with https://hc-ping.com/"; exit 1;; esac
+          [ "$RESULT" = success ] || PING="${PING%/}/fail"
+          curl -fsS -m 15 --retry 3 -o /dev/null "$PING" || echo "Healthchecks.io did not answer."
