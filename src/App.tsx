@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Edition, Written } from './content/schema.ts'
 import type { Live } from './content/live.ts'
 import { find, toPosts, type Post } from './post.ts'
 import { useSaved } from './saved.ts'
+import { markSeen, unseen } from './seen.ts'
 import { Article } from './Article.tsx'
 import { Feed } from './Feed.tsx'
 import { Headlines } from './Headlines.tsx'
@@ -53,6 +54,9 @@ export function App() {
   const saved = useSaved()
   const [failed, setFailed] = useState(false)
   const [seen, setSeen] = useState(0)
+  // Browse shows only new stories. Its list is fixed until the next refresh, so nothing vanishes while someone swipes.
+  const [round, setRound] = useState({ n: 0, all: false })
+  const fresh = useMemo(() => (!news ? [] : round.all ? news.posts : unseen(news.posts)), [news, round])
   const [openId, setOpenId] = useState(inHash)
   const [tab, setTab] = useState<Tab>(() => tabOf(inHash()) ?? 'home') // a story opens over the tab it was picked from
   if (tabOf(openId) && tabOf(openId) !== tab) setTab(tabOf(openId)!)
@@ -61,6 +65,7 @@ export function App() {
   const feed = useRef<HTMLElement>(null)
   const cameFromFeed = useRef(false)
 
+  const newRound = useCallback((all = false) => { setRound((r) => ({ n: r.n + 1, all })); setSeen(0) }, [])
   const fetchEdition = useCallback(() => {
     setFailed(false)
     load().then(setNews, () => setFailed(true))
@@ -76,7 +81,7 @@ export function App() {
     const refresh = () => {
       if (document.hidden || Date.now() - last < REFRESH) return
       last = Date.now()
-      load().then((n) => { setNews(n); setSeen(0) }, () => { /* keep what we have */ })
+      load().then((n) => { setNews(n); newRound() }, () => { /* keep what we have */ })
     }
     const timer = setInterval(refresh, 60_000)
     document.addEventListener('visibilitychange', refresh)
@@ -96,7 +101,7 @@ export function App() {
   if (story && story !== shown) setShown(story)
   const reading = story?.id
   useEffect(() => { if (!openId || !wanted) count(`/${tab}`, tab) }, [tab, !!wanted])
-  useEffect(() => { if (story) count(`/story/${story.id}`, story.headline) }, [reading])
+  useEffect(() => { if (story) { markSeen(story); count(`/story/${story.id}`, story.headline) } }, [reading])
   useEffect(() => { if (failed) count('news-did-not-load', undefined, true) }, [failed])
   useEffect(() => { if (seen === 9 || seen === 24) count(`browsed-${seen + 1}-stories`, undefined, true) }, [seen])
   const opener = useRef<Element | null>(null)
@@ -137,11 +142,12 @@ export function App() {
   }
 
   const go = (t: Tab) => {
-    if (t === tab) (t === 'browse' ? feed.current! : document.getElementById(t)!).scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
+    if (t === 'browse' && (t === tab || seen === 0)) newRound() // tapping it again asks for new stories
+    if (t === tab) { if (t !== 'browse') document.getElementById(t)!.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }) }
     else { flushSync(() => setOpenId(t)); location.hash = t }
     if (t === 'search') document.querySelector<HTMLInputElement>('#search input')!.focus() // must happen inside the tap, or phones keep the keyboard closed
   }
-  const total = news.posts.length
+  const total = fresh.length
   const on = (t: Tab) => t === tab && !story
   return (
     <>
@@ -151,7 +157,7 @@ export function App() {
       </header>
       <div className={story ? 'views behind' : 'views'}>
         {(['home', 'search', 'saved'] as const).map((v) => <Headlines key={v} view={v} here={v === tab} active={on(v)} posts={news.posts} updated={news.updated} onOpen={open} />)}
-        <Feed key={news.updated} posts={news.posts} here={tab === 'browse'} active={on('browse')} root={feed} seen={seen} onSeen={setSeen} onOpen={open} onHome={() => go('home')} />
+        <Feed key={round.n} posts={fresh} everything={round.all || total === news.posts.length} here={tab === 'browse'} active={on('browse')} root={feed} seen={seen} onSeen={setSeen} onOpen={open} onAgain={() => newRound(true)} />
       </div>
       <Tabs tab={tab} covered={!!story} onPick={go} />
       {missing && older && <p className="gone" role="status">That story is no longer available. <button onClick={close}>OK</button></p>}

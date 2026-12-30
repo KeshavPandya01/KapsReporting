@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { parseAnthropic } from '../scripts/lib/feeds.ts'
+import { mainText } from '../scripts/lib/article.ts'
 import { sourcesSince, wanted } from '../scripts/lib/sources.ts'
 
 const all = sourcesSince(new Date('2026-12-23T00:00:00Z')), get = (n: string) => all.find((s) => s.name === n)!
@@ -22,4 +23,10 @@ test('reads Anthropic’s news page, and says so when it changes', () => {
   const page = String.raw`x{\"articleType\":\"news\",\"linkedUrl\":null,\"publishedOn\":\"2026-12-21\",\"topics\":[\"safety\"],\"slug\":{\"_type\":\"slug\",\"current\":\"a-new-post\"},\"title\":\"A new post\",\"translationOf\":null,\"summary\":\"What it says.\"}`
   expect(parseAnthropic(page)).toEqual([{ title: 'A new post', url: 'https://www.anthropic.com/news/a-new-post', published: '2026-12-21T00:00:00.000Z', summary: 'What it says.' }])
   expect(() => parseAnthropic('<html></html>')).toThrow('changed')
+})
+
+test('reads the real article, not a small related box', () => {
+  const body = 'Attackers copied data from the server. '.repeat(60)
+  expect(mainText(`<div>${body}</div><article>Related: another story</article>`)).toContain('Attackers copied data')
+  expect(mainText(`<div>Menu words</div><article>${body}</article>`)).not.toContain('Menu words')
 })

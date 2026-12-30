@@ -27,3 +27,5 @@ People can save stories (kept on their own device) and share them. Each story ge
 A day's written stories are one file in `public/content/`. See `docs/editor.md` for how to write one, and `docs/design.md` for why things are the way they are.
 
 Logos come from Devicon (MIT) and Simple Icons (CC0), line icons from Lucide (ISC), fonts are IBM Plex (OFL). Logos are trademarks of their owners and only show what a story is about.
+
+Browse shows only stories this device hasn't shown before (`src/seen.ts`): half a second on screen, or opening the breakdown, counts as seen. Home, Search and Saved always show everything.

@@ -4,6 +4,7 @@ import { Actions } from './Actions.tsx'
 import { Figure } from './Figure.tsx'
 import { Icon } from './icons/Icon.tsx'
 import { calm } from './calm.ts'
+import { markSeen } from './seen.ts'
 
 const URGENCY = { 'act-now': 'act now', plan: 'plan for it', know: 'good to know' } as const
 
@@ -24,13 +25,21 @@ export function goTo(feed: HTMLElement, screen: number, jump = false) {
 const BATCH = 8
 
 /** One screen per story, and the last one is the end. */
-export function Feed({ posts, here, active, seen, onSeen, onOpen, onHome, root }: {
-  posts: Post[]; here: boolean; active: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void; onHome: () => void
+export function Feed({ posts, everything, here, active, seen, onSeen, onOpen, onAgain, root }: {
+  posts: Post[]; everything: boolean; here: boolean; active: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void; onAgain: () => void
   root: RefObject<HTMLElement | null>
 }) {
   const [shown, setShown] = useState(BATCH)
   const cards = posts.slice(0, shown)
   const drawn = useRef(new WeakSet<Element>())
+
+  // A story counts as seen once it has stayed on screen for a moment.
+  const current = active ? posts[seen] : undefined
+  useEffect(() => {
+    if (!current) return
+    const t = setTimeout(() => markSeen(current), 500)
+    return () => clearTimeout(t)
+  }, [current])
 
   // Adds more cards well before the reader reaches the last one.
   useEffect(() => { if (shown < posts.length && seen > shown - 5) setShown(shown + BATCH) }, [seen, shown, posts.length])
@@ -86,9 +95,9 @@ export function Feed({ posts, here, active, seen, onSeen, onOpen, onHome, root }
       <section className="story end">
         <div className="head">
           <h2>You’re all caught up.</h2>
-          <p className="sum">That was the last seven days.</p>
+          <p className="sum">{everything ? 'That was the last seven days.' : 'You’ve seen every story from the last seven days. They’re still in Home and Search.'}</p>
         </div>
-        <button className="more" onClick={onHome}>Back to home</button>
+        <button className="more" onClick={onAgain}>Browse them again</button>
       </section>
     </main>
   )

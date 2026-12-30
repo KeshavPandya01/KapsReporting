@@ -111,10 +111,9 @@ export function sourcesSince(since: Date): Source[] {
       ['Datadog', 'https://status.datadoghq.com/history.rss'], ['Discord', 'https://discordstatus.com/history.rss'], ['Figma', 'https://status.figma.com/history.rss']] as const)
       .map(([n, url]) => ({ name: `${n} status`, official: true, not: PLANNED, url })),
     // leads only: always find the official source before writing
-    { name: 'BleepingComputer', official: false, url: 'https://www.bleepingcomputer.com/feed/' },
+    { name: 'BleepingComputer', official: false, not: /^webinar/i, url: 'https://www.bleepingcomputer.com/feed/' },
     { name: 'Krebs on Security', official: false, url: 'https://krebsonsecurity.com/feed/' },
     { name: 'The Hacker News', official: false, not: /webinar|weekly recap|\bhow to\b|guide|expert/i, url: 'https://feeds.feedburner.com/TheHackersNews' },
-    { name: 'SecurityWeek', official: false, not: /in other news|webinar|funding|raises|acquire/i, url: 'https://www.securityweek.com/feed/' },
     { name: 'The Register', official: false, only: TECH, url: 'https://www.theregister.com/headlines.atom' },
     { name: 'InfoQ', official: false, not: /^(article|podcast|presentation|mini book)\b/i, url: 'https://feed.infoq.com/' },
     { name: 'MediaNama', official: false, only: INDIA, url: 'https://www.medianama.com/feed/' },

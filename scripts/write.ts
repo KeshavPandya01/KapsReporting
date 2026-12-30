@@ -13,7 +13,7 @@ import type { LiveItem } from '../src/content/live.ts'
 import { plainProblems } from './lib/facts.ts'
 import { add } from './lib/history.ts'
 import type { Line } from '../src/monitor/health.ts'
-import { plain } from './lib/feeds.ts'
+import { mainText } from './lib/article.ts'
 import { each, read as fetchText, reason } from './lib/sources.ts'
 
 const MODEL = process.env.WRITE_MODEL ?? 'claude-sonnet-5-6'
@@ -94,8 +94,7 @@ async function article(url: string): Promise<string> {
   const r = await fetch(url, { headers: { 'user-agent': 'dev-news-reader/0.1' }, signal: AbortSignal.timeout(15_000) })
   if (!r.ok) throw new Error(`the site answered ${r.status}`)
   if (!/html/.test(r.headers.get('content-type') ?? '')) throw new Error('not a web page')
-  const html = (await r.text()).slice(0, 2_000_000).replace(/<(script|style|nav|footer|header|svg|aside|form)[\s\S]*?<\/\1>/gi, ' ')
-  const text = plain(html.match(/<article[\s\S]*<\/article>/i)?.[0] ?? html, 14_000)
+  const text = mainText((await r.text()).slice(0, 2_000_000))
   if (text.length < 1_000) throw new Error('too little text to work with')
   return text.replaceAll('</article>', '')
 }

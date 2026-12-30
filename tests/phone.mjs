@@ -78,12 +78,15 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   await tab(p, 'Browse')
   check(`${name} browse opens the swipe view`, await p.locator('.story').first().isVisible() && !await p.locator('#home').isVisible())
   await p.waitForTimeout(300)
+  const left = total - 1 // the breakdown opened from home counts as seen
+  const swiped = []
   for (let i = 0; i < 5; i++) {
-    check(`${name} counter ${i}`, (await count()) === `${i + 1}/${total}`, await count())
+    check(`${name} counter ${i}`, (await count()) === `${i + 1}/${left}`, await count())
     await p.waitForTimeout(900)
     await p.screenshot({ path: `test-results/${name}-${i}.png` })
     const card = p.locator('.story').nth(i)
     const title = await card.locator('h2').innerText()
+    swiped.push(title)
     if (i === 0) {
       await card.getByRole('button', { name: 'Save' }).click()
       check(`${name} says saved`, await card.getByRole('button', { name: 'Saved' }).getAttribute('aria-pressed') === 'true')
@@ -103,14 +106,25 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
     await p.keyboard.press('ArrowDown')
     await p.waitForTimeout(700)
   }
+  // A refresh brings new stories, and the seen ones can still be searched.
+  await p.waitForTimeout(700)
+  const sixth = await p.locator('.story').nth(5).locator('h2').innerText()
+  await p.reload(); await p.waitForSelector('.story h2'); await p.waitForTimeout(300)
+  const again = await p.locator('.story h2').allInnerTexts()
+  check(`${name} seen stories stay away after a refresh`, !again.some((t) => [...swiped, sixth].includes(t)) && (await count()) === `1/${left - 6}`, `${await count()} of ${left}`)
+  await tab(p, 'Search'); await box.fill(swiped[0]); await p.waitForTimeout(200)
+  check(`${name} seen stories can be searched`, (await p.locator('#search li strong').allInnerTexts()).includes(swiped[0]))
+  await box.fill(''); await tab(p, 'Browse'); await p.waitForTimeout(300)
   const have = await p.locator('.story').count()
   await p.evaluate(async (n) => { for (let i = 5; i < n + 40; i++) { const all = document.querySelectorAll('.story'); (all[i] ?? all[all.length - 2]).scrollIntoView(); await new Promise((r) => setTimeout(r, 60)) } }, have)
   check(`${name} keeps loading more`, await p.locator('.story').count() >= have + 24, String(await p.locator('.story').count()))
   const tall = await p.evaluate(() => [...document.querySelectorAll('.story')].filter((s) => s.offsetHeight > s.parentElement.clientHeight + 1 || s.scrollWidth > s.clientWidth).map((s) => s.querySelector('h2').textContent))
   check(`${name} every card fits the screen`, tall.length === 0, tall.join(' | '))
+  await p.waitForTimeout(700) // long enough for the last card to count as seen
   await tab(p, 'Browse')
   await p.waitForTimeout(1500)
-  check(`${name} tapping browse again goes to the newest`, (await count()) === `1/${total}`, await count())
+  const now = await count()
+  check(`${name} tapping browse again brings new stories`, now === 'done' || (/^1\//.test(now) && parseInt(now.split('/')[1]) < left - 6), now)
   await p.getByRole('button', { name: 'Kaps Reporting' }).click()
   check(`${name} the name leads home`, await p.locator(list).first().isVisible())
   await p.reload(); await p.waitForSelector(list)
@@ -147,6 +161,18 @@ try {
       await p.getByRole('button', { name: 'Back', exact: true }).click()
       await p.waitForTimeout(450)
       check('direct link closes', await p.locator('.page.open').count() === 0)
+    }),
+    visit('all seen', { viewport: { width: 360, height: 640 }, serviceWorkers: 'block' }, async (p) => {
+      await start(p)
+      const total = parseInt(await text(p, '#home .dim'))
+      const ids = (await import('node:fs')).readdirSync('dist/s').map((f) => f.replace('.html', ''))
+      await p.evaluate((x) => localStorage.setItem('seen-stories', JSON.stringify(x)), ids)
+      await p.reload(); await p.waitForSelector(list); await tab(p, 'Browse')
+      await p.getByText('all caught up').waitFor()
+      check('says when every story was seen', await text(p, '.count') === 'done' && await p.locator('.story').count() === 1, await text(p, '.count'))
+      await p.screenshot({ path: 'test-results/all-seen.png' })
+      await p.getByRole('button', { name: 'Browse them again' }).click(); await p.waitForTimeout(400)
+      check('can browse everything again', await text(p, '.count') === `1/${total}`, await text(p, '.count'))
     }),
     visit('no-live', { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
       await p.route('**/live.json', (r) => r.abort())
@@ -209,4 +235,4 @@ try {
   ])
 } finally { await browser.close(); await server.close() }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1) }
-console.log('Phone checks passed: 3 screen sizes, offline, failed load, no live feed, direct and shared links, every story page, reduced motion.')
+console.log('Phone checks passed: 3 screen sizes, offline, failed load, no live feed, direct and shared links, seen stories, every story page, reduced motion.')
