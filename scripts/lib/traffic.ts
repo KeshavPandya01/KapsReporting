@@ -11,7 +11,9 @@ export async function traffic(key: string, now = Date.now(), pause = 400): Promi
   const get = async (what: string) => {
     await wait(pause) // GoatCounter allows 4 questions a second
     const r = await fetch(`https://${COUNTER_NAME}.goatcounter.com/api/v0/stats/${what}`, { headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(15_000) })
-    if (!r.ok) throw new Error(r.status === 401 ? 'GoatCounter did not accept the key' : r.status === 403 ? 'the key may not read statistics' : `GoatCounter answered ${r.status}`)
+    // GoatCounter's own words say what was wrong with the question. They never include the key.
+    const said = r.ok ? '' : (await r.text().catch(() => '')).replaceAll(key, '').replace(/[{}"\s]+/g, ' ').trim().slice(0, 90)
+    if (!r.ok) throw new Error(r.status === 401 ? 'GoatCounter did not accept the key' : r.status === 403 ? 'the key may not read statistics' : `GoatCounter answered ${r.status} for ${what.split('?')[0]}${said && `, ${said}`}`)
     return r.json()
   }
   const total = await get(`total?${range}`) as { total: number; stats: Day[] }

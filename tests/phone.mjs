@@ -199,7 +199,7 @@ try {
           location.hash = encodeURIComponent(id)
           const wrong = () => !page.classList.contains('open') || page.scrollWidth > page.clientWidth || page.querySelectorAll('article a').length === 0
           await new Promise((r) => setTimeout(r, 25))
-          if (wrong()) await new Promise((r) => setTimeout(r, 500)) // a busy computer can need longer to draw it
+          for (let n = 0; n < 20 && wrong(); n++) await new Promise((r) => setTimeout(r, 200)) // the first older story downloads a file
           if (wrong()) bad.push(id)
         }
         return bad

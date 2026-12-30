@@ -50,7 +50,7 @@ export function Visits({ traffic: t, dashboard }: { traffic?: Traffic; dashboard
     return (
       <>
         <h2>Readers</h2>
-        <Card title="Visits aren’t connected yet" note={t?.problem ? `The last try failed: ${t.problem}.` : 'Add a GoatCounter key as the repository secret GOATCOUNTER_KEY. The numbers appear here after the next refresh.'}>
+        <Card title="Visits aren’t connected yet" note={t?.problem ? `Why: ${t.problem}.` : 'Add a GoatCounter key as the repository secret GOATCOUNTER_KEY. The numbers appear here after the next refresh.'}>
           <p><a href={dashboard} target="_blank" rel="noreferrer">Open GoatCounter</a></p>
         </Card>
       </>

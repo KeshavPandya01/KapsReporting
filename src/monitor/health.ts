@@ -30,11 +30,12 @@ export type Traffic = {
 }
 export type History = { refreshes: Refresh[]; traffic?: Traffic }
 export type Line = { id?: string; title: string; why?: string }
-export type Run = { id: number; run_number: number; event: string; status: string; conclusion: string | null; created_at: string; html_url: string; actor?: { login: string } }
+export type Run = { id: number; path?: string; run_number: number; event: string; status: string; conclusion: string | null; created_at: string; html_url: string; actor?: { login: string } }
 export type Row = { at: string; by: string; run?: Run; refresh?: Refresh; result: string; bad?: boolean }
 
 /** Every GitHub run beside what it produced, newest first. */
 export function rows(list: Refresh[], runs: Run[]): Row[] {
+  runs = runs.filter((r) => !r.path?.endsWith('timer.yml')) // the timer only waits; it brings no stories
   const by = new Map(runs.map((r) => [r.id, r]))
   const first = list.filter((r) => r.run).at(-1)?.at // before this, refreshes didn't note their run
   const seen = new Set(list.map((r) => r.run?.id))

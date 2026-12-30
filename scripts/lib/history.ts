@@ -9,7 +9,7 @@ const password = process.env.MONITOR_PASSWORD ?? ''
 
 /** Reads a saved history. Anything unreadable counts as empty: monitoring must never stop the news. */
 export function lines(text: string | undefined): History {
-  try { const x = JSON.parse(text ?? ''); return { refreshes: Array.isArray(x.refreshes) ? x.refreshes : [], ...(x.traffic?.at && { traffic: x.traffic }) } } catch { return { refreshes: [] } }
+  try { const x = JSON.parse(text ?? ''); return { refreshes: Array.isArray(x.refreshes) ? x.refreshes : [], ...(Array.isArray(x.traffic?.days) && { traffic: x.traffic }) } } catch { return { refreshes: [] } }
 }
 async function unlocked(text: string): Promise<string | undefined> {
   try { const box = JSON.parse(text); return box.data && password ? await unseal(box, password) : text } catch { return undefined }
