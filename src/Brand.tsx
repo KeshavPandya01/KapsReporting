@@ -1,8 +1,10 @@
 export const NAME = 'Kaps Reporting'
 
-/** A K whose arms are the red track from the diagrams. */
-export const Mark = ({ size = 22 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M18.5 3.5 7.5 12l11 8.5" stroke="var(--mark)" /><path d="M5 3.5v17" stroke="var(--ink)" />
+/** A solid K whose stem ends like a speech bubble: someone telling you the news. scripts/icons.mjs draws the same shape. */
+export const Mark = ({ size = 24 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 2h6v15.5H7.4L3 22z" fill="var(--ink)" />
+    <path d="M10.5 9 15.4 2h6.4l-6.2 7.75z" fill="var(--mark)" />
+    <path d="m10.5 10.5 5.1-.75 6.2 7.75h-6.4z" fill="var(--mark)" opacity=".62" />
   </svg>
 )

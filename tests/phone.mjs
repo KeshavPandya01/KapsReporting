@@ -141,7 +141,7 @@ try {
     visit('offline', { viewport: { width: 390, height: 844 } }, async (p, c) => {
       await start(p)
       await p.evaluate(() => navigator.serviceWorker.ready)
-      await p.waitForFunction(async () => (await (await caches.open('dev-news-v5')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
+      await p.waitForFunction(async () => (await (await caches.open('dev-news-v6')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
       await p.waitForTimeout(600)
       await c.setOffline(true)
       await p.reload()
