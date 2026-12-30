@@ -21,7 +21,7 @@ const ECOSYSTEM: Record<string, IconId> = { npm: 'npm', pip: 'pypi', go: 'go', r
 export const iconFor = (text: string, fallback: IconId): IconId => ICONS.find(([re]) => re.test(text))?.[1] ?? fallback
 
 /** Hacker News carries everything. This keeps what a developer would call tech news. */
-const TECH = /\b(ai|llms?|gpt|openai|claude|anthropic|gemini|deepseek|mistral|language models?|open.?source|open.?weights?|software|code|coding|programm\w*|developers?|compilers?|kernel|linux|unix|bsd|windows|macos|android|ios|browsers?|firefox|chrome|webkit|javascript|typescript|node|deno|bun|python|rust|golang|zig|java|kotlin|swift|php|ruby|sql\w*|postgres\w*|mysql|redis|database|api|sdk|cli|git|github|gitlab|npm|pypi|docker|kubernetes|aws|azure|cloudflare|servers?|cloud|outage|breach|hack\w*|vulnerabilit\w*|exploit\w*|malware|security|encryption|ssh|openssh|tls|dns|gpus?|cpus?|nvidia|risc-v|arm64|webassembly|wasm|three\.js|react|vue|css|html|framework|library|debug\w*|algorithm|self.?host\w*)\b/i
+export const TECH = /\b(ai|llms?|gpt|openai|claude|anthropic|gemini|deepseek|mistral|language models?|open.?source|open.?weights?|software|code|coding|programm\w*|developers?|compilers?|kernel|linux|unix|bsd|windows|macos|android|ios|browsers?|firefox|chrome|webkit|javascript|typescript|node|deno|bun|python|rust|golang|zig|java|kotlin|swift|php|ruby|sql\w*|postgres\w*|mysql|redis|database|api|sdk|cli|git|github|gitlab|npm|pypi|docker|kubernetes|aws|azure|cloudflare|servers?|cloud|outage|breach|hack\w*|vulnerabilit\w*|exploit\w*|malware|security|encryption|ssh|openssh|tls|dns|gpus?|cpus?|nvidia|risc-v|arm64|webassembly|wasm|three\.js|react|vue|css|html|framework|library|debug\w*|algorithm|self.?host\w*)\b/i
 export const isTech = (title: string) => TECH.test(title)
 
 /** Planned work at one data centre, such as "DFW (Dallas) on 2026-12-30". */
@@ -35,7 +35,7 @@ export function fromFeed(i: Item, product?: string): LiveItem | undefined {
   const by = hn ? 'code' : iconFor(i.source, status ? 'cloud' : 'code')
   const item: LiveItem = {
     id: i.url, kind: hn ? 'Discussion' : status ? 'Outage' : i.official ? 'Announcement' : 'News',
-    icon: status ? by : iconFor(title, by), title: cut(title, 160), source: i.source, official: i.official, url: i.url, at: i.published,
+    icon: status ? by : iconFor(title, by), title: cut(title.replace(/^Incident: /, ''), 160), source: i.source, official: i.official, url: i.url, at: i.published,
   }
   // Short extracts only from a maker's own feed. News sites get a headline and a link.
   if (i.official && i.summary) item.text = cut(i.summary.replace(/^What['’]s changed\s*/i, ''), 240)

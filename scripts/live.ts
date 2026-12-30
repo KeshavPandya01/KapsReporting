@@ -8,7 +8,7 @@ import { fromAdvisories, fromFeed, fromKev, fromMalware, merge } from './lib/liv
 import { preview } from './lib/explain.ts'
 import { begin } from './lib/history.ts'
 import { fromLive } from '../src/post.ts'
-import { advisories, each, KEV, read, reason, sourcesSince } from './lib/sources.ts'
+import { advisories, each, KEV, read, reason, sourcesSince, wanted } from './lib/sources.ts'
 
 const DAYS = 7
 const KEEP = 60
@@ -20,8 +20,8 @@ const attempt = async (name: string, work: () => Promise<void>) => { try { await
 const feeds: LiveItem[] = [], official: LiveItem[] = [], flaws: any[] = [], malware: any[] = [], before: LiveItem[] = []
 const plainFeeds = sourcesSince(since).filter((s) => !/advisories|malware|CISA/.test(s.name))
 const jobs: [string, () => Promise<void>][] = [
-  ...plainFeeds.map(({ name, url, official: o, product, parse = (b) => parseFeed(b, / status$/.test(name)) }): [string, () => Promise<void>] => [name, async () => {
-    const items: Item[] = parse(await read(url.replace('hitsPerPage=60', 'hitsPerPage=300'))).map((i) => ({ source: name, official: o, ...i }))
+  ...plainFeeds.map(({ name, url, official: o, product, only, not, parse = (b) => parseFeed(b, / status$/.test(name)) }): [string, () => Promise<void>] => [name, async () => {
+    const items: Item[] = parse(await read(url.replace('hitsPerPage=60', 'hitsPerPage=300'))).filter((i) => i.url.startsWith('http') && wanted({ name, url, official: o, only, not }, i.title)).map((i) => ({ source: name, official: o, ...i }))
     feeds.push(...items.flatMap((i) => fromFeed(i, product) ?? []))
   }]),
   ['CISA exploited list', async () => { official.push(...fromKev(await read(KEV))) }],

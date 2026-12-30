@@ -64,6 +64,14 @@ export function parseHackerNews(body: string): Raw[] {
   })
 }
 
+/** Anthropic has no feed, so this reads the list inside its news page. */
+export function parseAnthropic(body: string): Raw[] {
+  const text = body.replace(/\\"/g, '"')
+  const found = [...text.matchAll(/"articleType":"news","linkedUrl":[^,]*,"publishedOn":"(\d{4}-\d\d-\d\d)[^"]*"[\s\S]{0,900}?"slug":\{"_type":"slug","current":"([a-z0-9-]+)"\},"title":"([^"]+)"(?:[\s\S]{0,300}?"summary":"([^"]*)")?/g)]
+  if (!found.length) throw new Error('the news page has changed')
+  return found.map(([, day, slug, title, summary]) => ({ title: plain(title!), url: `https://www.anthropic.com/news/${slug}`, published: iso(`${day}T00:00:00Z`), summary: plain(summary ?? '') }))
+}
+
 /** Keeps items from the window, newest first, one per address. Drops undated items and maintenance planned for later days. */
 export function recent(items: Item[], now: Date, hours: number): Item[] {
   const from = now.getTime() - hours * 3_600_000
