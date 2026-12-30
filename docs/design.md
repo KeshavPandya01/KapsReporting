@@ -13,9 +13,15 @@ Developers want to know what happened in tech in the last 24 hours without readi
 - It ends. After the last story: "That's everything for today."
 
 ## Look
-Dark, code-style type (IBM Plex Mono) with plain type for paragraphs. Red means "this went wrong" or "act now", nothing else. Logos show which technology a story is about. Each diagram draws itself once. No other motion.
+"Covers", chosen by the user on 31 December 2026. Dark ground, IBM Plex Sans for all reading, IBM Plex Mono only for the name and for code.
 
-Rejected along the way: colourful posters, 3D models, playful interaction.
+- **Covers.** Every story has a picture the app draws itself (`src/art.ts`), from its topic and logo. The drawing means something: a wall with a brick missing (vulnerability), a group of infected packages (malware), rings broken open (breach), uptime bars that drop (outage), steps up (release), a field of dots (AI), contour lines (research), lines of print (other news). A story always gets the same drawing. No photos are taken from news sites.
+- **Colour is the topic**, never decoration. Reds for security, orange for outages, blue for releases, teal for AI, green for research, grey for the rest. Each topic has a deep ground, two quiet tones and one bright part.
+- **One large cover** on Home, for the newest story. All other stories have the same small one.
+- **On a Browse card** the words keep their size and the cover takes the space that is left. The diagram is on the breakdown page.
+- **Motion:** the bright part switches on when a card arrives, and a diagram draws itself once. Nothing else moves by itself.
+
+Rejected along the way: 3D models, playful interaction, code-style type for headlines.
 
 ## Approaches considered
 1. Web app installed from the browser. One codebase, no store, instant updates.

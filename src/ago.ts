@@ -11,3 +11,6 @@ export function ago(when: string, now = Date.now()): string {
 /** Some sources give a day and no time, so an "hours ago" would be made up. */
 export const date = (when: string) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(when))
+
+/** When a story was reported. A day without a time is shown as a date. */
+export const reported = (p: { at: string; dayOnly?: boolean }) => (p.dayOnly || p.at.endsWith('T00:00:00.000Z') ? date(p.at) : ago(p.at))

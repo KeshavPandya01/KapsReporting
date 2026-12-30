@@ -1,23 +1,43 @@
 import { useDeferredValue, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Search } from 'lucide-react'
-import { whenOf, type Post } from './post.ts'
+import type { Post } from './post.ts'
 import { calm } from './calm.ts'
-import { ago } from './ago.ts'
+import { ago, reported } from './ago.ts'
 import { useSaved } from './saved.ts'
 import { search } from './search.ts'
-import { Icon } from './icons/Icon.tsx'
+import { soundsLikeAI, soundsLikeSecurity, topicOf } from './art.ts'
+import { Cover, Kind, urgencyOf } from './Cover.tsx'
 
 const PICKS: { name: string; has: (p: Post) => boolean }[] = [
   { name: 'All', has: () => true },
-  { name: 'Security', has: (p) => /^(Breach|Vulnerability|Malware|Privacy)$/.test(p.kind) || (p.kind !== 'Outage' && /breach|hack|vulnerab|exploit|malware|attack|security flaw|zero-day|ransomware/i.test(p.headline)) },
+  { name: 'Security', has: (p) => /^(Breach|Vulnerability|Malware|Privacy)$/.test(p.kind) || (p.kind !== 'Outage' && soundsLikeSecurity(p.headline)) },
   { name: 'Outages', has: (p) => p.kind === 'Outage' },
   { name: 'Releases', has: (p) => /^(Release|Tool update|Language update|AI launch)$/.test(p.kind) },
-  { name: 'AI', has: (p) => /\b(ai|llms?|gpt\S*|openai|claude|anthropic|gemini|deepseek|mistral|models?)\b/i.test(p.headline) },
+  { name: 'AI', has: (p) => soundsLikeAI(p.headline) },
 ]
 export const pick = (name: string, posts: Post[]) => posts.filter(PICKS.find((p) => p.name === name)!.has)
 const STEP = 12
 
-/** Every story in the same short form: what happened, what was affected, when. Home, Search and Saved all use it. */
+/** Every story in the same short form: what happened, what was affected, when. The newest one on Home gets a large cover. */
+function Row({ post: p, lead, onOpen }: { post: Post; lead: boolean; onOpen: (id: string) => void }) {
+  return (
+    <li className={lead ? 'lead' : undefined}>
+      <button onClick={() => onOpen(p.id)}>
+        <Cover post={p} small={!lead}>{lead && <Kind post={p} />}</Cover>
+        <span className="words">
+          <strong>{p.headline}</strong>
+          <span className="who">{p.affected}</span>
+          <span className="meta">
+            {!lead && <span className="topic" data-topic={topicOf(p)}>{p.kind}{p.urgency === 'act-now' && `, ${urgencyOf(p)}`}</span>}
+            <span>{reported(p)}</span>
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/** Home, Search and Saved all use this list. */
 export function Headlines({ view, here, active, posts, updated, onOpen }: { view: 'home' | 'search' | 'saved'; here: boolean; active: boolean; posts: Post[]; updated?: string; onOpen: (id: string) => void }) {
   const [name, setName] = useState('All')
   const [shown, setShown] = useState(STEP)
@@ -59,7 +79,7 @@ export function Headlines({ view, here, active, posts, updated, onOpen }: { view
     <main ref={box} onScroll={scrolled} className={here ? 'view here' : 'view'} id={view} inert={!active} aria-label={{ home: 'Home', search: 'Search', saved: 'Saved' }[view]}>
      <div className="headlines">
       {view === 'home' && <>
-        <p className="dim">{posts.length} stories from the last 7 days{updated && `, updated ${ago(updated)}`}.</p>
+        <p className="dim intro">{posts.length} stories in 7 days{updated && `, updated ${ago(updated)}`}.</p>
         <div className={away ? 'tools away' : 'tools'}><div className="picks" role="group" aria-label="Show">
           {day}
           {PICKS.filter((p) => posts.some(p.has)).map(({ name: n }) => <button key={n} aria-pressed={n === name} onClick={(e) => choose(e, () => setName(n))}>{n}</button>)}
@@ -73,23 +93,12 @@ export function Headlines({ view, here, active, posts, updated, onOpen }: { view
         </div>
         <div className="picks" role="group" aria-label="Show">{day}</div>
       </div>}
-      {view === 'saved' && <h2>Saved</h2>}
+      {view === 'saved' && <h2 className="title">Saved</h2>}
       {(query || today) && <p className="dim" role="status">{found.length === 1 ? '1 story' : `${found.length || 'No'} stories`}{query && ` about “${query}”`}{today && ' in the last 24 hours'}.</p>}
       {today && !found.length && matches.length > 0 && <button className="show" onClick={() => setToday(false)}>See {matches.length} from the last 7 days</button>}
       {view === 'saved' && !saved.length && <p className="empty">Nothing saved yet. Tap Save on a story to keep it here. Saved stories stay on this device.</p>}
       <ol>
-        {found.slice(0, shown).map((p) => (
-          <li key={p.id}>
-            <button onClick={() => onOpen(p.id)}>
-              <Icon id={p.icons[0]!} size={24} />
-              <span>
-                <strong>{p.headline}</strong>
-                <span className="fact"><i>Affected</i> <span>{p.affected}</span></span>
-                <span className="fact"><i>When</i> <span>{whenOf(p)}{p.urgency === 'act-now' && <>, <span className="mark">{p.ongoing ? 'still going' : 'act now'}</span></>}</span></span>
-              </span>
-            </button>
-          </li>
-        ))}
+        {found.slice(0, shown).map((p, n) => <Row key={p.id} post={p} lead={view === 'home' && n === 0} onOpen={onOpen} />)}
       </ol>
       {left > 0 && <button ref={more} className="show" onClick={() => setShown(shown + STEP)}>Show {Math.min(STEP, left)} more</button>}
      </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { ArrowLeft } from 'lucide-react'
 import type { Edition, Written } from './content/schema.ts'
 import type { Live } from './content/live.ts'
 import { find, toPosts, type Post } from './post.ts'
@@ -47,6 +48,16 @@ const today = () => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'n
 const inHash = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } }
 
 const tabOf = (hash: string): Tab | undefined => (!hash || hash === 'today' ? 'home' : TABS.find((t) => t === hash))
+
+/** The shape of Home, so nothing jumps when the news arrives. */
+const Loading = () => (
+  <>
+    <div className="bar"><h1><span><Mark />{NAME}</span></h1></div>
+    <p className="hidden">Loading today’s news</p>
+    <i className="ghost big" /><i className="ghost" /><i className="ghost short" />
+    {[1, 2, 3].map((n) => <div key={n}><span><i className="ghost" /><i className="ghost short" /></span><i className="ghost thumb" /></div>)}
+  </>
+)
 
 export function App() {
   const [news, setNews] = useState<News>()
@@ -129,14 +140,14 @@ export function App() {
 
   if (!news) {
     return (
-      <div className="wait-screen" role="status">
+      <div className={failed ? 'wait-screen' : 'loading'} role="status">
         {failed ? (
           <>
             <h1>Today’s news didn’t load.</h1>
             <p>Check your connection, then try again.</p>
             <button className="more" onClick={fetchEdition}>Try again</button>
           </>
-        ) : <p className="dim slow">Loading today’s news</p>}
+        ) : <Loading />}
       </div>
     )
   }
@@ -162,7 +173,7 @@ export function App() {
       <Tabs tab={tab} covered={!!story} onPick={go} />
       {missing && older && <p className="gone" role="status">That story is no longer available. <button onClick={close}>OK</button></p>}
       <div className={story ? 'page open' : 'page'} ref={page} role="dialog" aria-modal="true" aria-label="Breakdown" tabIndex={-1}>
-        <div className="back"><button onClick={close}>Back</button></div>
+        <div className="back"><button onClick={close}><ArrowLeft size={20} aria-hidden="true" />Back</button></div>
         {shown && <Article key={shown.id} post={shown} posts={news.posts} onOpen={open} />}
       </div>
     </>

@@ -32,7 +32,7 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   const total = parseInt(await text(p, '#home .dim'))
   check(`${name} opens on home`, total > 20 && await p.locator(list).count() >= 12)
   check(`${name} shows the name`, (await text(p, '.bar h1')) === 'Kaps Reporting')
-  check(`${name} every headline says what and when`, await p.locator('#home li .fact').count() === 2 * await p.locator(list).count())
+  check(`${name} every headline has a cover, what was affected and when`, await p.evaluate(() => [...document.querySelectorAll('#home li')].every((li) => li.querySelector('.cover .art path') && li.querySelector('.logos .icon') && li.querySelector('.who').textContent && li.querySelector('.meta').lastChild.textContent)))
   check(`${name} headlines are not too wide`, await p.evaluate(() => { const x = document.querySelector('#home'); return x.scrollWidth <= x.clientWidth }))
   await p.screenshot({ path: `test-results/${name}-headlines.png` })
   const scroll = async (by) => { await p.evaluate(async (d) => { for (let i = 0; i < 10; i++) { document.querySelector('#home').scrollBy(0, d / 10); await new Promise((r) => setTimeout(r, 30)) } }, by); await p.waitForTimeout(350) }
@@ -120,8 +120,8 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   check(`${name} keeps loading more`, await p.locator('.story').count() >= have + 24, String(await p.locator('.story').count()))
   const tall = await p.evaluate(() => [...document.querySelectorAll('.story')].filter((s) => s.offsetHeight > s.parentElement.clientHeight + 1 || s.scrollWidth > s.clientWidth).map((s) => s.querySelector('h2').textContent))
   check(`${name} every card fits the screen`, tall.length === 0, tall.join(' | '))
-  const squeezed = width > 859 ? [] : await p.evaluate(() => [...document.querySelectorAll('.story:not(.end):not([data-room])')].filter((s) => s.querySelector('.foot').getBoundingClientRect().top - s.querySelector('.fig').getBoundingClientRect().bottom > 70).map((s) => s.querySelector('h2').textContent))
-  check(`${name} no card is squeezed while it has free space`, squeezed.length === 0, squeezed.join(' | '))
+  const tiny = await p.evaluate(() => [...document.querySelectorAll('.story:not(.end)')].filter((s) => { const c = s.querySelector('.cover'), k = c.querySelector('.kind').getBoundingClientRect(), l = c.querySelector('.logos .icon').getBoundingClientRect(); return c.offsetHeight < 120 || (l.bottom > k.top + 10 && l.left < k.right - 4) }).map((s) => `${s.querySelector('.cover').offsetHeight} ${s.querySelector('h2').textContent}`))
+  check(`${name} every cover has room for its logo`, tiny.length === 0, tiny.join(' | '))
   await p.waitForTimeout(700) // long enough for the last card to count as seen
   await tab(p, 'Browse')
   await p.waitForTimeout(1500)
@@ -141,7 +141,7 @@ try {
     visit('offline', { viewport: { width: 390, height: 844 } }, async (p, c) => {
       await start(p)
       await p.evaluate(() => navigator.serviceWorker.ready)
-      await p.waitForFunction(async () => (await (await caches.open('dev-news-v6')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
+      await p.waitForFunction(async () => (await (await caches.open('dev-news-v7')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
       await p.waitForTimeout(600)
       await c.setOffline(true)
       await p.reload()

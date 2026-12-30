@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react'
+import { calm } from './calm.ts'
 import { whenOf, type Post } from './post.ts'
 import { Actions } from './Actions.tsx'
 import { Figure } from './Figure.tsx'
-import { Kind } from './Feed.tsx'
+import { Cover, Kind } from './Cover.tsx'
 import { related } from './related.ts'
 
 const Links = ({ list }: { list: { title: string; url: string }[] }) => (
@@ -12,19 +14,24 @@ const Links = ({ list }: { list: { title: string; url: string }[] }) => (
 export function Article({ post: p, posts, onOpen }: { post: Post; posts: Post[]; onOpen: (id: string) => void }) {
   const same = related(p, posts)
   const { check: c, how } = p
+  // The diagram draws itself once the page has slid in.
+  const [wait, setWait] = useState(() => !calm())
+  useEffect(() => { const t = setTimeout(() => setWait(false), 380); return () => clearTimeout(t) }, [])
   return (
-    <article>
-      <Kind post={p} />
+    <article className={wait ? 'wait' : undefined}>
+      <Cover post={p}><Kind post={p} /></Cover>
       <h1>{p.headline}</h1>
       <Actions post={p} />
       <dl className="qa">
         <div><dt>What happened</dt><dd>{p.summary}</dd></div>
+      </dl>
+      <Figure data={p.figure} />
+      <dl className="qa">
         <div><dt>What was affected</dt><dd>{p.affected}</dd></div>
         <div><dt>When it happened</dt><dd>{whenOf(p)}</dd></div>
         <div><dt>Does it affect me?</dt><dd>{p.affectsYou}</dd></div>
         <div><dt>What should I do?</dt><dd>{p.action}</dd></div>
       </dl>
-      <Figure data={p.figure} />
 
       {how && (
         <>
