@@ -24,13 +24,12 @@ h1, h2 { font-family: var(--mono); font-weight: 600; letter-spacing: -.045em; te
 /* top bar */
 .bar { position: fixed; z-index: 2; inset: 0 0 auto; height: calc(54px + var(--top)); padding: var(--top) var(--side) 0; display: flex; justify-content: space-between; align-items: center; background: var(--bg); color: var(--dim); font: 400 14px/1 var(--mono); }
 .bar button { font: inherit; min-height: 44px; color: var(--ink); text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--line); }
-.bar::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--ink); transform-origin: 0 50%; transform: scaleX(var(--p)); transition: transform .45s var(--out); }
 
 /* feed */
 .feed { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; transition: transform .36s var(--slide), opacity .36s; }
 .feed::-webkit-scrollbar { display: none; }
 .feed[inert] { transform: translateX(-22%); opacity: .5; }
-.story { min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; align-content: space-between; gap: 26px; padding: calc(72px + var(--top)) var(--side) calc(24px + var(--bottom)); }
+.story { min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; grid-template-rows: auto auto 1fr; gap: 26px; padding: calc(72px + var(--top)) var(--side) calc(24px + var(--bottom)); }
 .story > * { min-width: 0; }
 .text { display: contents; }
 .head { order: 1; } .fig { order: 2; } .more { order: 3; }
@@ -41,7 +40,7 @@ h2 { font-size: 26px; line-height: 1.24; }
 .do, .story figcaption { display: none; }
 .more { min-height: 48px; padding: 12px 18px; border-radius: 7px; background: var(--ink); color: var(--bg); text-align: center; transition: transform .15s var(--out); }
 .more:active { transform: scale(.98); }
-.end { align-content: center; }
+.story.end { grid-template-rows: none; align-content: center; }
 
 /* headlines */
 .headlines { min-height: 100%; scroll-snap-align: start; max-width: 760px; margin: auto; padding: calc(76px + var(--top)) var(--side) calc(24px + var(--bottom)); }
@@ -49,6 +48,7 @@ h2 { font-size: 26px; line-height: 1.24; }
 .headlines li + li { border-top: 1px solid var(--line); }
 .headlines button { display: flex; gap: 14px; width: 100%; padding: 15px 0; text-align: left; font-weight: 400; }
 .headlines button:active { opacity: .7; }
+.headlines li button > span:last-child, .fact > * { min-width: 0; overflow-wrap: anywhere; }
 .headlines strong { display: block; font-size: 16px; line-height: 1.35; letter-spacing: -.035em; margin-bottom: 5px; }
 .fact { display: grid; grid-template-columns: 72px 1fr; font: 400 15px/1.45 var(--sans); }
 .fact i { font-style: normal; color: var(--dim); }
@@ -68,7 +68,7 @@ h2 { font-size: 26px; line-height: 1.24; }
 .headlines .show { display: block; width: 100%; min-height: 48px; border-top: 1px solid var(--line); color: var(--ink); text-align: center; text-decoration: underline; text-underline-offset: 5px; text-decoration-color: var(--line); }
 
 /* save and share */
-.foot { order: 3; display: grid; gap: 10px; } .foot .more { order: 0; }
+.foot { order: 3; align-self: end; display: grid; gap: 10px; } .foot .more { order: 0; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; overflow-wrap: anywhere; }
 .actions button:active { background: var(--fill); }
@@ -86,12 +86,15 @@ article .actions { margin-top: 20px; max-width: 420px; }
 .fig { font: 400 15px/1.35 var(--mono); letter-spacing: -.02em; }
 .fig .note { font-size: 13.5px; white-space: nowrap; margin-left: auto; }
 .fig figcaption { font: 400 15px/1.45 var(--sans); letter-spacing: 0; color: var(--dim); margin-top: 16px; }
-.path li { position: relative; display: flex; align-items: center; gap: 12px; padding: 4px 0; }
-.stop { position: relative; z-index: 1; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; border: 1.5px solid var(--mark); background: var(--bg); color: var(--mark); flex: none; }
-.path li::after { content: ""; position: absolute; left: 13px; top: 31px; width: 1.5px; height: 8px; background: var(--mark); transform-origin: 0 0; }
-.path li:has(+ .held)::after { height: 9px; }
-.path .held { margin-top: 5px; padding-top: 10px; font-weight: 600; }
-.path .held::after { left: 0; top: 0; width: 100%; height: 2px; background: var(--ink); transform-origin: 0 50%; }
+.path { --stop: 28px; --row: 44px; }
+.path li { position: relative; display: flex; align-items: center; gap: 12px; min-height: var(--row); padding: 3px 0; }
+.stop { position: relative; z-index: 1; display: grid; place-items: center; width: var(--stop); height: var(--stop); border-radius: 50%; border: 1.5px solid var(--mark); background: var(--bg); color: var(--mark); flex: none; }
+/* Each row draws its own half of the track, so it meets the circles at any row height. */
+.path li:not(:first-child)::before, .path li:not(:last-child)::after { content: ""; position: absolute; left: calc(var(--stop) / 2 - 1px); width: 0; height: calc(50% - var(--stop) / 2); border-left: 2px solid var(--mark); transform-origin: 0 0; }
+.path li::before { top: 0; } .path li::after { bottom: 0; }
+/* The last step was not reached: the track to it fades. */
+.path .held { font-weight: 600; }
+.path li.held:not(:first-child)::before, .path li:has(+ .held)::after { border-color: var(--line); }
 .held .stop { border-color: var(--ink); color: var(--ink); }
 .held .note { font-weight: 400; }
 .tree li { display: flex; align-items: center; gap: 9px; min-height: 40px; }
@@ -114,8 +117,8 @@ article .actions { margin-top: 20px; max-width: 420px; }
 
 /* each diagram draws itself once, in the order things happened */
 .stop { transition: transform .3s var(--out) calc(var(--n) * 90ms), opacity .2s calc(var(--n) * 90ms); }
-.path li::after { transition: transform .12s linear calc(var(--n) * 90ms + 60ms); }
-.path .held::after { transition: transform .45s var(--out) calc(var(--n) * 90ms); }
+.path li::before { transition: transform .1s linear calc(var(--n) * 90ms - 20ms); }
+.path li::after { transition: transform .1s linear calc(var(--n) * 90ms + 40ms); }
 .tree .bad { transition: color .3s calc(var(--n) * 150ms); }
 .track b { transition: transform .8s var(--out) calc(var(--n) * 130ms); }
 .sweep { transition: clip-path 1.5s linear .15s; }
@@ -124,8 +127,7 @@ article .actions { margin-top: 20px; max-width: 420px; }
 .logos .icon:nth-child(2) { transition-delay: 80ms; } .logos .icon:nth-child(3) { transition-delay: 160ms; }
 .wait .logos .icon { transform: scale(.7); opacity: 0; }
 .wait .stop { transform: scale(.7); opacity: .25; }
-.wait .path li::after { transform: scaleY(0); }
-.wait .path .held::after { transform: scaleX(0); }
+.wait .path li::before, .wait .path li::after { transform: scaleY(0); }
 .wait .tree .bad { color: var(--line); }
 .wait .track b { transform: scaleX(0); }
 .wait .sweep { clip-path: inset(0 100% 0 0); }
@@ -169,21 +171,23 @@ th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var
 @media (max-width: 380px) { .fig { font-size: 14px; } .fig .note { font-size: 13px; } }
 /* Long diagrams get their room from the text; the breakdown shows all of it. */
 @media (max-width: 859px) {
-  .story:has(.path li:nth-child(5)) { gap: 18px; }
-  .story:has(.path li:nth-child(5)) h2, .story:has(.path li:nth-child(5)) .sum { -webkit-line-clamp: 3; }
+  .story:has(.path li:nth-child(4)) { gap: 18px; }
+  .story:has(.path li:nth-child(4)) h2, .story:has(.path li:nth-child(4)) .sum { -webkit-line-clamp: 3; }
+  .story .path:has(li:nth-child(4)) { --row: 37px; }
 }
-@media (max-width: 859px) and (max-height: 830px) {
+@media (max-width: 859px) and (max-height: 842px) {
   .story { gap: 18px; padding-top: calc(66px + var(--top)); padding-bottom: calc(16px + var(--bottom)); }
   .kind { margin-bottom: 8px; } h2 { font-size: 22px; } .sum { font-size: 15.5px; line-height: 1.38; margin-top: 7px; } .facts { font-size: 15px; line-height: 1.35; gap: 1px; margin-top: 7px; } .headlines button { padding: 11px 0; }
-  .path li { padding: 1px 0; } .path li::after { top: 28px; height: 2px; } .path .held { padding-top: 7px; margin-top: 3px; }
   .foot { grid-template-columns: 1fr auto; gap: 8px; } .foot .actions { grid-template-columns: 48px 48px; gap: 8px; } .foot .actions button { padding: 0; } .foot .actions span { position: absolute; clip-path: inset(50%); }
   .story h2 { -webkit-line-clamp: 3; } .story .sum { -webkit-line-clamp: 3; }
-  .stop { width: 25px; height: 25px; } .path li::after { left: 12px; }
+  .path { --row: 40px; }
+  .story .path:has(li:nth-child(4)) { --stop: 23px; --row: 27.5px; } .story .path:has(li:nth-child(4)) li { padding: 0; }
+  .story:has(.path):not(:has(.path li:nth-child(4))) .sum { -webkit-line-clamp: 6; }
   .tree li { min-height: 36px; } .bars, .lanes { gap: 14px; }
 }
 @media (min-width: 860px) {
   :root { --side: 48px; }
-  .story { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 88px; align-items: center; align-content: center; max-width: 1200px; margin: auto; padding-top: 96px; padding-bottom: 64px; }
+  .story { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 88px; align-items: center; align-content: center; max-width: 1200px; margin: auto; padding-top: 96px; padding-bottom: 64px; }
   .text { display: block; }
   h2 { font-size: 38px; line-height: 1.2; } .kind { margin-bottom: 18px; }
   .sum { font-size: 19px; margin-top: 18px; max-width: 48ch; }
@@ -191,7 +195,6 @@ th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var
   .more { margin-top: 28px; }
   .end { grid-template-columns: 1fr; gap: 0; justify-items: start; }
   .foot { margin-top: 28px; justify-items: start; } .foot .more { margin-top: 0; } .foot .actions { grid-template-columns: auto auto; }
-  .path li { padding: 5px 0; } .path li::after { top: 32px; height: 10px; }
   article { padding-top: 36px; } article h1 { font-size: 36px; line-height: 1.2; } article h2 { font-size: 21px; margin-top: 56px; }
   .steps section { grid-template-columns: 170px 1fr; gap: 24px; } .time div { grid-template-columns: 170px 1fr; gap: 24px; }
 }

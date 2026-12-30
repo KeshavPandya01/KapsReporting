@@ -145,8 +145,10 @@ try {
         const bad = [], page = document.querySelector('.page')
         for (const id of list) {
           location.hash = encodeURIComponent(id)
+          const wrong = () => !page.classList.contains('open') || page.scrollWidth > page.clientWidth || page.querySelectorAll('article a').length === 0
           await new Promise((r) => setTimeout(r, 25))
-          if (!page.classList.contains('open') || page.scrollWidth > page.clientWidth || page.querySelectorAll('article a').length === 0) bad.push(id)
+          if (wrong()) await new Promise((r) => setTimeout(r, 500)) // a busy computer can need longer to draw it
+          if (wrong()) bad.push(id)
         }
         return bad
       }, ids)

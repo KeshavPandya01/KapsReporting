@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Edition, Written } from './content/schema.ts'
 import type { Live } from './content/live.ts'
 import { find, toPosts, type Post } from './post.ts'
@@ -124,7 +124,7 @@ export function App() {
   const total = news.posts.length
   return (
     <>
-      <header className="bar" style={{ '--p': Math.min(1, seen / total) } as CSSProperties}>
+      <header className="bar">
         {seen === 0
           ? <span>{today()}</span>
           : <button onClick={() => goTo(feed.current!, 0)}>Headlines</button>}

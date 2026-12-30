@@ -1,14 +1,36 @@
-# Every 2 hours: collects the news, writes missing breakdowns, and puts the site online.
+# About every 2 hours: collects the news, writes missing breakdowns, and puts the site online.
 # Breakdowns need one secret, CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY). Without it, everything else still works.
 name: Live feed
+# GitHub often skips scheduled starts, so it is asked every 20 minutes and works only when the site is nearly 2 hours old.
 on:
   push: { branches: [main] }
-  schedule: [{ cron: '7 */2 * * *' }]
+  schedule: [{ cron: '7,27,47 * * * *' }]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: live, cancel-in-progress: false }
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    outputs: { go: '${{ steps.age.outputs.go }}' }
+    steps:
+      - id: age
+        env:
+          EVENT: ${{ github.event_name }}
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/content/live.json
+        run: |
+          go=true
+          if [ "$EVENT" = schedule ]; then
+            updated=$(curl -fsS -m 20 "$SITE?t=$(date +%s)" | jq -r .updated) || updated=
+            age=$(( ($(date +%s) - $(date -d "${updated:-1970-01-01}" +%s)) / 60 ))
+            echo "The site is $age minutes old."
+            [ "$age" -ge 105 ] || go=false
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
   build:
+    needs: due
+    if: needs.due.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
