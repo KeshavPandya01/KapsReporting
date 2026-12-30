@@ -41,7 +41,7 @@ export function rows(list: Refresh[], runs: Run[]): Row[] {
   const by = new Map(runs.map((r) => [r.id, r]))
   const first = list.filter((r) => r.run).at(-1)?.at // before this, refreshes didn't note their run
   const seen = new Set(list.map((r) => r.run?.id))
-  const said = (r: Refresh) => [r.fresh && `${r.fresh.length} new`, r.written !== undefined && `${r.written} written`].filter(Boolean).join(', ') || 'Refreshed'
+  const said = (r: Refresh) => [r.fresh && `${r.fresh.length} new ${r.fresh.length === 1 ? 'story' : 'stories'}`, r.written !== undefined && `${r.written} ${r.written === 1 ? 'breakdown' : 'breakdowns'}`].filter(Boolean).join(', ') || 'Refreshed'
   return [
     ...list.map((r): Row => { const run = r.run && by.get(r.run.id), bad = run?.conclusion === 'failure'; return { at: r.at, by: r.by, run, refresh: r, result: bad ? 'Failed before going online' : said(r), bad } }),
     ...runs.filter((r) => first && r.created_at >= first && !seen.has(r.id)).map((r): Row => ({

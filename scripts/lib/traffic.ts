@@ -22,6 +22,10 @@ export async function traffic(key: string, now = Date.now(), pause = 400): Promi
   const ever = await get(`hits?limit=100&path_by_name=true&include_paths=reader-new&start=2026-12-30T00:00:00Z&end=${hour(now + 3_600_000)}`).catch(() => hits) as typeof hits
   // Home opens are the closest to people. Other screens would count one person several times.
   const named = async (page: string): Promise<Named[]> => ((await get(`${page}?limit=6&path_by_name=true&include_paths=${encodeURIComponent('/home')}&${range}`).catch(() => get(`${page}?limit=6&${range}`))).stats ?? []).map((s: Named) => ({ name: String(s.name || 'Unknown').slice(0, 80), count: s.count }))
+  // The range can touch an eighth day, depending on the time zone. Everything below uses the same last 7.
+  total.stats = (total.stats ?? []).slice(-7)
+  const kept = new Set(total.stats.map((d) => d.day))
+  for (const h of hits.hits ?? []) if (h.stats?.length) { h.stats = h.stats.filter((d) => kept.has(d.day)); h.count = h.stats.reduce((n, d) => n + (d.daily ?? 0), 0) }
   const hours = Array.from({ length: 24 }, () => 0)
   const add = (days: Day[] | undefined, sign: number) => { for (const d of days ?? []) d.hourly?.forEach((n, h) => { if (h < 24) hours[h]! += sign * n }) }
   // The "+1"s for people are not visits, so they come off the totals again.
@@ -35,7 +39,7 @@ export async function traffic(key: string, now = Date.now(), pause = 400): Promi
   return {
     at: new Date(now).toISOString(), days: (total.stats ?? []).map((d) => ({ day: d.day, count: Math.max(0, (d.daily ?? 0) - sum(['new', 'week', 'day'].map((n) => on(`reader-${n}`, d.day)))) })), hours: hours.map((n) => Math.max(0, n)),
     people: { days: days.map((day) => ({ day, count: on('reader-day', day), fresh: on('reader-new', day) })), week: sum(days.filter((d) => d >= monday).map((d) => on('reader-week', d))), ever: sum((ever.hits ?? []).filter((p) => p.path.endsWith('reader-new')).map((p) => p.count)) },
-    pages: (hits.hits ?? []).filter((p) => !isReader(p)).map((h) => ({ path: h.path.slice(0, 120), title: (h.title ?? '').slice(0, 160), event: !!h.event, count: h.count })),
+    pages: (hits.hits ?? []).filter((p) => !isReader(p) && p.count > 0).sort((a, b) => b.count - a.count).map((h) => ({ path: h.path.slice(0, 120), title: (h.title ?? '').slice(0, 160), event: !!h.event, count: h.count })),
     systems: await named('systems'), browsers: await named('browsers'), places: await named('locations'), from: await named('toprefs'),
   }
 }

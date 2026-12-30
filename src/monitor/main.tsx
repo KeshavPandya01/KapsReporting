@@ -123,14 +123,14 @@ function Monitor({ password, onLock }: { password: string; onLock: () => void })
       <div className="tiles">
         <Tile label="Time since update" value={live ? ago(live.updated).replace(' ago', '') : '?'} note={live ? time(live.updated) : 'Not readable'} />
         <Tile label="Stories" value={digits(posts.length)} note="last 7 days" />
-        <Tile label="Full breakdowns" value={digits(full)} note={`${posts.length - full} still short`} />
-        <Tile label="Refreshes" value={digits(day.length)} note={`${alone} by itself, last 24 hours`} />
-        <Tile label="Claude tokens" value={compact(sum((r) => r.tokens))} note={`${written} ${written === 1 ? 'breakdown' : 'breakdowns'}, last 24 hours`} />
+        <Tile label="Full breakdowns" value={digits(full)} note={`${posts.length - full} of ${posts.length} stories still short`} />
+        <Tile label="Refreshes" value={digits(day.length)} note={`last 24 hours: ${alone} by itself, ${day.length - alone} by hand or code change`} />
+        <Tile label="Claude tokens" value={compact(sum((r) => r.tokens))} note={`${written} ${written === 1 ? 'breakdown' : 'breakdowns'}, in 24 hours`} />
       </div>
       <div className="grid">
         <section className="card">
           <h3>Breakdowns by type</h3>
-          <p className="dim">Full breakdowns out of all stories</p>
+          <p className="dim">Full breakdowns out of all stories. “News” and “Developer talk” are mostly waiting: a story gets its real type when its breakdown is written.</p>
           <ul className="ranked">{kinds.map((x) => (
             <li key={x.k}><span>{x.k}</span><span className="num">{x.full} of {x.all}</span><i className="rail"><b style={{ width: `${(100 * x.full) / x.all}%` }} /></i></li>
           ))}</ul>
