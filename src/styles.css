@@ -215,6 +215,17 @@ th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var
   .story:has(.path):not(:has(.path li:nth-child(4))) h2 { font-size: 26px; } .story:has(.path):not(:has(.path li:nth-child(4))) .path { --row: 48px; }
   .story:has(.path):not(:has(.path li:nth-child(4))) .sum { font-size: 17px; line-height: 1.5; margin-top: 12px; -webkit-line-clamp: 5; } .story:has(.path):not(:has(.path li:nth-child(4))) { gap: 26px; }
 }
+/* Feed.tsx measures each card and marks how much room it has. */
+@media (max-width: 859px) {
+  #browse [data-room="0"] { gap: 15px; } #browse [data-room="0"] :is(.sum, .facts) { margin-top: 9px; } #browse [data-room="0"] .path { --stop: 24px; --row: 31px; }
+  #browse [data-room="1"] { gap: 20px; } #browse [data-room="2"] { gap: 26px; } #browse [data-room="3"] { gap: 32px; }
+  #browse [data-room="1"] .kind { margin-bottom: 10px; } #browse :is([data-room="2"], [data-room="3"]) .kind { margin-bottom: 14px; }
+  #browse [data-room="1"] .sum { margin-top: 10px; line-height: 1.42; } #browse [data-room="2"] .sum { margin-top: 12px; line-height: 1.48; -webkit-line-clamp: 4; }
+  #browse [data-room="3"] .sum { margin-top: 14px; line-height: 1.5; -webkit-line-clamp: 6; }
+  #browse [data-room="1"] .facts { margin-top: 12px; gap: 4px; } #browse [data-room="2"] .facts { margin-top: 16px; gap: 6px; } #browse [data-room="3"] .facts { margin-top: 20px; gap: 8px; }
+  #browse [data-room="1"] .path { --stop: 25px; --row: 34px; } #browse [data-room="2"] .path { --stop: 28px; --row: 44px; } #browse [data-room="3"] .path { --stop: 28px; --row: 54px; }
+  #browse [data-room="3"] .tree li { min-height: 46px; } #browse [data-room="3"] :is(.bars, .lanes) { gap: 22px; }
+}
 @media (min-width: 860px) {
   :root { --side: 48px; }
   .tabs { grid-template-columns: repeat(4, 120px); justify-content: center; }

@@ -120,6 +120,8 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   check(`${name} keeps loading more`, await p.locator('.story').count() >= have + 24, String(await p.locator('.story').count()))
   const tall = await p.evaluate(() => [...document.querySelectorAll('.story')].filter((s) => s.offsetHeight > s.parentElement.clientHeight + 1 || s.scrollWidth > s.clientWidth).map((s) => s.querySelector('h2').textContent))
   check(`${name} every card fits the screen`, tall.length === 0, tall.join(' | '))
+  const squeezed = width > 859 ? [] : await p.evaluate(() => [...document.querySelectorAll('.story:not(.end):not([data-room])')].filter((s) => s.querySelector('.foot').getBoundingClientRect().top - s.querySelector('.fig').getBoundingClientRect().bottom > 70).map((s) => s.querySelector('h2').textContent))
+  check(`${name} no card is squeezed while it has free space`, squeezed.length === 0, squeezed.join(' | '))
   await p.waitForTimeout(700) // long enough for the last card to count as seen
   await tab(p, 'Browse')
   await p.waitForTimeout(1500)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { whenOf, type Post } from './post.ts'
 import { Actions } from './Actions.tsx'
 import { Figure } from './Figure.tsx'
@@ -24,6 +24,16 @@ export function goTo(feed: HTMLElement, screen: number, jump = false) {
 
 const BATCH = 8
 
+/** Gives each card the roomiest spacing that still fits the screen. Without a mark, a card uses the tightest one. */
+function space(feed: HTMLElement) {
+  let cards = [...feed.querySelectorAll<HTMLElement>('.story:not(.end)')]
+  for (const room of ['3', '2', '1', '0']) {
+    for (const c of cards) c.dataset.room = room
+    cards = cards.filter((c) => c.offsetHeight > feed.clientHeight + 1)
+  }
+  for (const c of cards) delete c.dataset.room
+}
+
 /** One screen per story, and the last one is the end. */
 export function Feed({ posts, everything, here, active, seen, onSeen, onOpen, onAgain, root }: {
   posts: Post[]; everything: boolean; here: boolean; active: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void; onAgain: () => void
@@ -32,6 +42,15 @@ export function Feed({ posts, everything, here, active, seen, onSeen, onOpen, on
   const [shown, setShown] = useState(BATCH)
   const cards = posts.slice(0, shown)
   const drawn = useRef(new WeakSet<Element>())
+
+  useLayoutEffect(() => space(root.current!), [posts, cards.length, root])
+  useEffect(() => {
+    const feed = root.current!, again = () => space(feed)
+    const size = new ResizeObserver(again)
+    size.observe(feed)
+    document.fonts.ready.then(again)
+    return () => size.disconnect()
+  }, [root])
 
   // A story counts as seen once it has stayed on screen for a moment.
   const current = active ? posts[seen] : undefined
