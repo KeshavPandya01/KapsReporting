@@ -47,7 +47,7 @@ jobs:
       - name: Install Claude Code
         run: npm install --global --prefix "$RUNNER_TEMP/claude" @anthropic-ai/claude-code@2.1.347
       - name: Write missing breakdowns
-        run: PATH="$RUNNER_TEMP/claude/bin:$PATH" npm run write -- ${{ github.event_name == 'push' && '0' || '15' }} # a code change writes no new stories
+        run: PATH="$RUNNER_TEMP/claude/bin:$PATH" npm run write -- ${{ github.event_name == 'push' && '0' || '25' }} # a code change writes no new stories
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

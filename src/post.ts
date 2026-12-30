@@ -133,6 +133,16 @@ function reports(list: Report[], official: boolean): Figure {
     { label: 'Official word', note: official ? 'Yes, this is it' : 'Not seen by us', icon: 'shield', held: true }])
 }
 
+/** Kinds that come from an official record. Its facts always win; the writer only adds the explanation. */
+export const RECORDS = new Set(['Vulnerability', 'Malware', 'Outage'])
+const explained = (p: Post, s: Post): Post => (!RECORDS.has(p.kind) ? s : {
+  ...s, id: p.id, icons: p.icons, kind: p.kind, urgency: p.urgency, ongoing: p.ongoing, dayOnly: p.dayOnly, sources: p.sources, flaws: p.flaws,
+  trust: `${p.trust}. AI wrote the explanation from that record.`,
+  ...(p.kind === 'Malware' && { figure: p.figure, affected: p.affected }),
+  ...(p.kind === 'Vulnerability' && p.flaws && { affected: p.affected, action: p.action }),
+  check: { ...p.check, list: [...(p.check?.list ?? []).filter((x) => /^(Official severity|Type of mistake)/.test(x)), ...(s.check?.list ?? [])] },
+})
+
 const LOOSE = new Set(['News', 'Developer talk'])
 
 /** One feed, newest first. Several reports about one event become one story with several sources. */
@@ -140,7 +150,7 @@ export function toPosts(editions: Edition[], live: LiveItem[], written: Written[
   const done = new Map(written.map((w) => [w.id, w]))
   const posts = editions.flatMap((e) => e.stories.map((s) => fromStory(s, e.date)))
   const by = new Map<string, Report[]>()
-  const full = (p: Post, w: Written | undefined, at: string): Post => (w?.story ? { ...fromStory(w.story, at.slice(0, 10)), at } : p)
+  const full = (p: Post, w: Written | undefined, at: string): Post => (w?.story ? explained(p, { ...fromStory(w.story, at.slice(0, 10)), at }) : p)
   const later: { p: Post; w: Written; at: string }[] = []
   for (const i of live) {
     const p = fromLive(i), w = p && done.get(p.id)

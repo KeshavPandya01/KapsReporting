@@ -50,3 +50,14 @@ test('a report about the same event joins the other story', () => {
   expect(hand.some((p) => p.headline === 'Written in full')).toBe(false)
   expect(toPosts([], [item], [{ id: key('x'), at: item.at, story, same: 'gone' }])).toHaveLength(1)
 })
+
+test('an official record keeps its facts when an explanation is added', () => {
+  const flaw: LiveItem = { id: 'v', kind: 'Vulnerability', icon: 'npm', title: 'Flaw in widget', source: 'GitHub', official: true, url: 'https://a.dev/3', at: item.at, about: 'Bad input runs code.', affected: 'widget (npm)', fixed: '2.0.1', urgent: true,
+    detail: { score: 9.8, versions: [{ name: 'widget', affected: '< 2.0.1', fixed: '2.0.1' }], check: 'npm ls widget', flaws: [{ title: 'Flaw', url: 'https://a.dev/3' }] } }
+  const story = { ...edition.stories[0]!, id: key('v'), headline: 'Explained', kind: 'News' as const, urgency: 'know' as const, action: 'Something else' }
+  const p = toPosts([], [flaw], [{ id: key('v'), at: item.at, story }])[0]!
+  expect(p).toMatchObject({ headline: 'Explained', kind: 'Vulnerability', urgency: 'act-now', affected: 'widget (npm)', action: 'Update widget to 2.0.1.' })
+  expect(p.check).toMatchObject({ code: 'npm ls widget', table: { rows: [['widget', '< 2.0.1', '2.0.1']] } })
+  expect(p.check!.list).toContain('Official severity: 9.8 out of 10')
+  expect(p.how!.steps!.length).toBeGreaterThan(1)
+})
