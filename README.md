@@ -16,6 +16,8 @@ npm run one-file     # packs the app into one HTML file for a quick preview
 
 Every story has the same card and the same breakdown page (`src/post.ts`), newest first. Some are written and checked by hand. The rest are put together automatically by `scripts/live.ts` from the sources in `scripts/lib/sources.ts` with no rewriting, from what the source publishes (`scripts/lib/explain.ts`): the attack route from the official severity score, affected versions, outage updates, or the page's own short description.
 
+Optional repository secret `GOATCOUNTER_KEY` (a GoatCounter API key that may only read statistics): shows visits on the monitoring page, inside its locked file.
+
 Optional repository secret `HEALTHCHECK_URL` (a healthchecks.io ping address): sends an email when no refresh has worked for a while.
 
 `.github/workflows/live.yml` runs about every 2 hours. `timer.yml` is the scheduler: it waits 115 minutes and starts a refresh, which starts the timer again when it ends. The wait is a repository setting (Settings, Environments, `refresh-timer`, Wait timer). GitHub's own schedule is the backup. Each refresh works like this: it collects the news, writes up to 25 missing breakdowns, and puts the site on GitHub Pages. To turn it on: push to a public GitHub repository, then set Settings, Pages, Source to "GitHub Actions". Breakdowns need one repository secret, `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY`. Without it the site still updates, with short news stories.

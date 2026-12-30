@@ -1,37 +1,41 @@
 import { StrictMode, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import { CircleAlert, CircleCheck } from 'lucide-react'
 import type { Edition, Written } from '../content/schema.ts'
 import type { Live } from '../content/live.ts'
 import { ago } from '../ago.ts'
 import { Mark, NAME } from '../Brand.tsx'
 import { dashboard, isOff, setOff } from '../count.ts'
 import { toPosts } from '../post.ts'
-import { problems, rows, type Line, type Refresh, type Row, type Run } from './health.ts'
+import { problems, rows, type History, type Line, type Refresh, type Row, type Run } from './health.ts'
 import { unseal, type Box } from './lock.ts'
+import { Tile, Visits } from './charts.tsx'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-600.css'
 import '@fontsource/ibm-plex-sans/latin-400.css'
 import '@fontsource/ibm-plex-sans/latin-600.css'
 import '../styles.css'
+import './monitor.css'
 
 const REPO = 'KeshavPandya01/KapsReporting'
 const WORKFLOW = `https://github.com/${REPO}/actions/workflows/live.yml`
 const BY: Record<string, string> = { timer: 'By itself', schedule: 'By itself', workflow_dispatch: 'By hand', push: 'Code change' }
 const time = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at))
 const digits = (n: number) => n.toLocaleString('en-IN')
+const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
 
-type Data = { live?: Live; posts: { kind: string; when?: string }[]; refreshes: Refresh[]; runs?: Run[] }
+type Data = { live?: Live; posts: { kind: string; when?: string }[]; history: History; runs?: Run[] }
 const get = (f: string) => fetch(`content/${f}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)
 const KEY = 'monitor-password'
 const remembered = () => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } }
 const remember = (p: string) => { try { if (p) localStorage.setItem(KEY, p); else localStorage.removeItem(KEY) } catch { /* private window: ask again next time */ } }
 
 /** The history, 'none' when the site has no locked history yet, or undefined for a wrong password. */
-async function open(password: string): Promise<Refresh[] | 'none' | undefined> {
+async function open(password: string): Promise<History | 'none' | undefined> {
   const box = await get('status.json') as Box | undefined
   if (!box?.data) return 'none'
   const text = await unseal(box, password)
-  return text === undefined ? undefined : JSON.parse(text).refreshes
+  return text === undefined ? undefined : JSON.parse(text)
 }
 
 async function load(password: string): Promise<Data> {
@@ -39,13 +43,13 @@ async function load(password: string): Promise<Data> {
     fetch(`https://api.github.com/repos/${REPO}/actions/runs?per_page=50`).then((r) => (r.ok ? r.json() : undefined)).catch(() => undefined)])
   const editions = (await Promise.all(((index?.days ?? []) as string[]).filter((d) => Date.now() - Date.parse(d) < 7 * 86_400_000).map((d) => get(`${d}.json`)))).filter(Boolean) as Edition[]
   return {
-    live, refreshes: Array.isArray(status) ? status : [], posts: toPosts(editions, live?.items ?? [], (written?.items ?? []) as Written[]),
+    live, history: typeof status === 'object' ? status : { refreshes: [] }, posts: toPosts(editions, live?.items ?? [], (written?.items ?? []) as Written[]),
     runs: runs?.workflow_runs,
   }
 }
 
 const Stories = ({ title, list }: { title: string; list?: Line[] }) => (list?.length ? (
-  <><h3>{title}, {list.length}</h3><ul>{list.map((x, n) => <li key={n}>{x.id ? <a href={`./#${x.id}`} target="_blank" rel="noreferrer">{x.title}</a> : x.title}{x.why && <span className="dim">. {x.why}</span>}</li>)}</ul></>
+  <><h4>{title}, {list.length}</h4><ul>{list.map((x, n) => <li key={n}>{x.id ? <a href={`./#${x.id}`} target="_blank" rel="noreferrer">{x.title}</a> : x.title}{x.why && <span className="dim">. {x.why}</span>}</li>)}</ul></>
 ) : null)
 
 function RunRow({ row: { at, by, run, refresh: r, result, bad } }: { row: Row }) {
@@ -56,7 +60,7 @@ function RunRow({ row: { at, by, run, refresh: r, result, bad } }: { row: Row })
       {link && <p><a href={link} target="_blank" rel="noreferrer">Open run {number} on GitHub</a></p>}
       {r && <p>{r.stories} reports from {r.sources - r.failed.length} of {r.sources} sources{r.tokens ? `, ${digits(r.tokens)} Claude tokens` : ''}.</p>}
       {r && <><Stories title="Breakdowns written" list={r.wrote} /><Stories title="New in the feed" list={r.fresh} /><Stories title="Left out" list={r.left} /><Stories title="Kept short, facts not confirmed" list={r.unsure} /></>}
-      {!!r?.failed.length && <><h3>Sources not readable</h3><ul>{r.failed.map((f) => <li key={f}>{f}</li>)}</ul></>}
+      {!!r?.failed.length && <><h4>Sources not readable</h4><ul>{r.failed.map((f) => <li key={f}>{f}</li>)}</ul></>}
       {r && !r.fresh && !r.wrote && <p className="dim">This run is from before story lists were kept.</p>}
     </details>
   )
@@ -69,7 +73,7 @@ function Gate() {
   const attempt = async (p: string) => {
     setState('checking')
     const got = await open(p)
-    if (Array.isArray(got)) { remember(p); setPassword(p); setState('in') } else { if (!got) remember(''); setState(got === 'none' ? 'none' : 'wrong') }
+    if (typeof got === 'object') { remember(p); setPassword(p); setState('in') } else { if (!got) remember(''); setState(got === 'none' ? 'none' : 'wrong') }
   }
   useEffect(() => { if (remembered()) void attempt(remembered()) }, [])
   if (state === 'in') return <Monitor password={password} onLock={() => { remember(''); setPassword(''); setTyped(''); setState('ask') }} />
@@ -87,6 +91,7 @@ function Gate() {
 function Monitor({ password, onLock }: { password: string; onLock: () => void }) {
   const [data, setData] = useState<Data>()
   const [off, setOffState] = useState(isOff)
+  const [more, setMore] = useState(false)
   useEffect(() => {
     const go = () => { if (!document.hidden) load(password).then(setData) }
     go()
@@ -94,42 +99,55 @@ function Monitor({ password, onLock }: { password: string; onLock: () => void })
     return () => clearInterval(t)
   }, [password])
   if (!data) return <p className="dim">Checking</p>
-  const { live, posts, refreshes } = data
+  const { live, posts, history: { refreshes, traffic } } = data
   const wrong = problems(refreshes, live?.updated, data.runs?.filter((r) => r.conclusion === 'failure' && Date.now() - Date.parse(r.created_at) < 86_400_000).length ?? 0)
   const full = posts.filter((p) => p.when).length
   const kinds = [...new Set(posts.map((p) => p.kind))].map((k) => { const all = posts.filter((p) => p.kind === k); return { k, all: all.length, full: all.filter((p) => p.when).length } }).sort((a, b) => b.all - a.all)
   const day = refreshes.filter((r) => Date.now() - Date.parse(r.at) < 86_400_000)
   const sum = (f: (r: Refresh) => number | undefined) => day.reduce((n, r) => n + (f(r) ?? 0), 0)
+  const all = rows(refreshes, data.runs ?? []), written = sum((r) => r.written), alone = day.filter((r) => BY[r.by] === 'By itself').length
   return (
     <>
-      <h1 className={wrong.length ? 'mark' : undefined}>{wrong.length ? `${wrong.length} ${wrong.length === 1 ? 'thing needs' : 'things need'} attention` : 'Everything is working'}</h1>
-      {wrong.length > 0 && <ul>{wrong.map((p) => <li key={p.what}><strong>{p.what}</strong> {p.todo}</li>)}</ul>}
-      {!data.runs && <p className="dim">GitHub didn’t answer, so failed refreshes can’t be shown right now.</p>}
+      <section className={wrong.length ? 'state wrong' : 'state'}>
+        {wrong.length ? <CircleAlert size={24} aria-hidden /> : <CircleCheck size={24} aria-hidden />}
+        <div>
+          <h1>{wrong.length ? `${wrong.length} ${wrong.length === 1 ? 'thing needs' : 'things need'} attention` : 'Everything is working'}</h1>
+          {wrong.map((p) => <p key={p.what}>{p.what} <span className="dim">{p.todo}</span></p>)}
+          {!data.runs && <p className="dim">GitHub didn’t answer, so failed refreshes can’t be shown right now.</p>}
+        </div>
+      </section>
 
-      <h2>Readers</h2>
-      {dashboard
-        ? <p>Visits by hour, countries, devices and the most opened stories are on <a href={dashboard} target="_blank" rel="noreferrer">your traffic page</a>.</p>
-        : <p>Traffic counting isn’t switched on yet. It needs a free GoatCounter account name.</p>}
-      <p><button className="switch" aria-pressed={off} onClick={() => { setOff(!off); setOffState(!off) }}>{off ? 'My visits on this device are not counted' : 'Don’t count my visits on this device'}</button></p>
+      <Visits traffic={traffic} dashboard={dashboard} />
 
       <h2>News</h2>
-      <dl className="time">
-        <div><dt>Last updated</dt><dd>{live ? `${ago(live.updated)}, ${time(live.updated)}` : 'Not readable'}</dd></div>
-        <div><dt>Stories</dt><dd>{posts.length} from the last 7 days</dd></div>
-        <div><dt>Full breakdowns</dt><dd>{full} of {posts.length}</dd></div>
-        <div><dt>Refreshes</dt><dd>{day.length} in the last 24 hours, {day.filter((r) => BY[r.by] === 'By itself').length} started by itself</dd></div>
-        <div><dt>Claude</dt><dd>{digits(sum((r) => r.tokens))} new tokens for {sum((r) => r.written)} breakdowns in the last 24 hours</dd></div>
-      </dl>
-      <p><a href={WORKFLOW} target="_blank" rel="noreferrer">Open the workflow page</a></p>
+      <div className="tiles">
+        <Tile label="Time since update" value={live ? ago(live.updated).replace(' ago', '') : '?'} note={live ? time(live.updated) : 'Not readable'} />
+        <Tile label="Stories" value={digits(posts.length)} note="last 7 days" />
+        <Tile label="Full breakdowns" value={digits(full)} note={`${posts.length - full} still short`} />
+        <Tile label="Refreshes" value={digits(day.length)} note={`${alone} by itself, last 24 hours`} />
+        <Tile label="Claude tokens" value={compact(sum((r) => r.tokens))} note={`${written} ${written === 1 ? 'breakdown' : 'breakdowns'}, last 24 hours`} />
+      </div>
+      <div className="grid">
+        <section className="card">
+          <h3>Breakdowns by type</h3>
+          <p className="dim">Full breakdowns out of all stories</p>
+          <ul className="ranked">{kinds.map((x) => (
+            <li key={x.k}><span>{x.k}</span><span className="num">{x.full} of {x.all}</span><i className="rail"><b style={{ width: `${(100 * x.full) / x.all}%` }} /></i></li>
+          ))}</ul>
+        </section>
+        <section className="card">
+          <h3>Latest refreshes</h3>
+          <p className="dim">Tap one to see which stories it produced</p>
+          <div className="runs">{all.slice(0, more ? 40 : 8).map((x) => <RunRow key={x.run?.id ?? x.at} row={x} />)}</div>
+          {!more && all.length > 8 && <button className="switch" onClick={() => setMore(true)}>Show more</button>}
+        </section>
+      </div>
 
-      <h2>Breakdowns by type</h2>
-      <table><thead><tr><th>Type</th><th>Stories</th><th>Full</th></tr></thead>
-        <tbody>{kinds.map((x) => <tr key={x.k}><td>{x.k}</td><td>{x.all}</td><td>{x.full}</td></tr>)}</tbody></table>
-
-      <h2>Latest refreshes</h2>
-      <p className="dim">Tap one to see which stories it produced.</p>
-      <div className="runs">{rows(refreshes, data.runs ?? []).slice(0, 40).map((x) => <RunRow key={x.run?.id ?? x.at} row={x} />)}</div>
-      <p><button className="switch" onClick={onLock}>Lock this page</button></p>
+      <div className="foot-row">
+        <a className="switch" href={WORKFLOW} target="_blank" rel="noreferrer">Open the workflow page</a>
+        <button className="switch" aria-pressed={off} onClick={() => { setOff(!off); setOffState(!off) }}>{off ? 'My visits on this device are not counted' : 'Don’t count my visits on this device'}</button>
+        <button className="switch" onClick={onLock}>Lock this page</button>
+      </div>
     </>
   )
 }

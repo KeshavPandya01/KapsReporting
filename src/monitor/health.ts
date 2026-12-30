@@ -19,6 +19,16 @@ export type Refresh = {
   left?: Line[]
   unsure?: Line[]
 }
+export type Named = { name: string; count: number }
+/** Visits in the last 7 days, read from GoatCounter at each refresh. */
+export type Traffic = {
+  at: string; days: { day: string; count: number }[]
+  /** Visits by hour of the day, all days together. */
+  hours: number[]
+  pages: { path: string; title: string; event: boolean; count: number }[]
+  systems: Named[]; browsers: Named[]; places: Named[]; from: Named[]; problem?: string
+}
+export type History = { refreshes: Refresh[]; traffic?: Traffic }
 export type Line = { id?: string; title: string; why?: string }
 export type Run = { id: number; run_number: number; event: string; status: string; conclusion: string | null; created_at: string; html_url: string; actor?: { login: string } }
 export type Row = { at: string; by: string; run?: Run; refresh?: Refresh; result: string; bad?: boolean }

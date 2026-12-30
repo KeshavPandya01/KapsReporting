@@ -1,5 +1,7 @@
-/** The account name from goatcounter.com. It is public, not a secret. Empty means nothing is counted. */
-export const COUNTER: string = import.meta.env.VITE_COUNTER ?? 'kaps-reporting'
+import { COUNTER_NAME } from './counter.ts'
+
+/** Empty means nothing is counted. */
+export const COUNTER: string = import.meta.env.VITE_COUNTER ?? COUNTER_NAME
 const OFF = 'not-counted'
 
 export const dashboard = COUNTER && `https://${COUNTER}.goatcounter.com`

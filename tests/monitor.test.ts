@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { traffic } from '../scripts/lib/traffic.ts'
 import { problems, rows, type Refresh, type Run } from '../src/monitor/health.ts'
 import { lines } from '../scripts/lib/history.ts'
 import { seal, unseal } from '../src/monitor/lock.ts'
@@ -30,8 +31,8 @@ test('counting sends the screen, never anything about the person', () => {
 })
 
 test('a missing or broken history counts as empty', () => {
-  for (const t of [undefined, '', '{}', '<html>', '{"refreshes":5}']) expect(lines(t)).toEqual([])
-  expect(lines(JSON.stringify({ refreshes: [r()] }))).toHaveLength(1)
+  for (const t of [undefined, '', '{}', '<html>', '{"refreshes":5}']) expect(lines(t)).toEqual({ refreshes: [] })
+  expect(lines(JSON.stringify({ refreshes: [r()] })).refreshes).toHaveLength(1)
 })
 
 test('the locked history opens only with its password', async () => {
@@ -50,4 +51,19 @@ test('each GitHub run is shown beside what it produced', () => {
   expect(got[3]!.run!.id).toBe(5)
   expect(rows(list, [{ ...run(9, '2026-12-30T11:55:00Z'), event: 'workflow_dispatch', actor: { login: 'github-actions[bot]' } }])[0]!.by).toBe('timer')
   expect(rows(list, [run(5, '2026-12-30T10:59:00Z', 'failure')])[0]).toMatchObject({ bad: true, result: 'Failed before going online' })
+})
+
+afterEach(() => vi.unstubAllGlobals())
+test('reads visits for the dashboard, and sends the key only as a header', async () => {
+  const asked: string[] = []
+  vi.stubGlobal('fetch', async (u: string, o: { headers: Record<string, string> }) => {
+    asked.push(u); expect(u).not.toContain('secret'); expect(o.headers.authorization).toBe('Bearer secret')
+    const hourly = Array.from({ length: 24 }, (_, h) => (h === 9 ? 2 : 0))
+    return new Response(JSON.stringify(u.includes('/total') ? { total: 4, stats: [{ day: '2026-12-29', hourly, daily: 2 }, { day: '2026-12-30', hourly, daily: 2 }] } : u.includes('/hits') ? { hits: [{ path: '/home', title: 'home', event: false, count: 3 }] } : { stats: [{ id: 'a', name: '', count: 4 }] }))
+  })
+  const t = await traffic('secret', now, 0)
+  expect(asked[0]).toBe('https://kaps-reporting.goatcounter.com/api/v0/stats/total?start=2026-12-24T12:00:00Z&end=2026-12-30T13:00:00Z')
+  expect([t.hours[9], t.days.length, t.pages[0]!.count, t.places[0]]).toEqual([4, 2, 3, { name: 'Unknown', count: 4 }])
+  vi.stubGlobal('fetch', async () => new Response('', { status: 403 }))
+  await expect(traffic('secret', now, 0)).rejects.toThrow('may not read statistics')
 })
