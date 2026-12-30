@@ -62,7 +62,8 @@ const short = (t: string, max: number) => (t.length > max ? `${t.slice(0, max - 
 
 export function fromLive(i: LiveItem): Post | undefined {
   const d = i.detail ?? {}
-  const summary = i.about || (i.kind === 'Discussion' ? '' : i.text) || (i.kind === 'Vulnerability' ? d.text : '')
+  const about = i.about?.replace(/^link to:?\s*/i, '').replace(/^https?:\S+$/, '') // some pages describe themselves with only a link
+  const summary = about || (i.kind === 'Discussion' ? '' : i.text) || (i.kind === 'Vulnerability' ? d.text : '')
   if (!summary) return undefined // a bare title can't be a story
   const name = i.affected?.replace(/ \([^)]*\)$|, CVE-.*$/, '') ?? NAMES[i.icon]
   const links: Source[] = [{ title: i.official ? i.source : `${i.source === 'Hacker News' ? '' : `${i.source}, `}${new URL(i.url).hostname.replace(/^www\./, '')}`, url: i.url }, ...(d.links ?? [])]

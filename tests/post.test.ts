@@ -55,3 +55,9 @@ test('a share page cannot be broken by a headline', () => {
   expect(html).not.toContain('<script>alert'); expect(html).toContain('og:image')
   expect(() => page({ id: '../x', headline: 'a', summary: 'b' })).toThrow('Unsafe')
 })
+
+test('a bare link is not a summary', () => {
+  const i = { id: 'l', kind: 'News', icon: 'claude', title: 'A title', source: 'B', official: false, url: 'https://a.dev/9', at: '2026-12-29T10:00:00.000Z' } as const
+  expect(fromLive({ ...i, about: 'Link to: https://a.dev/feed/update/123/' })).toBeUndefined()
+  expect(fromLive({ ...i, about: 'Something happened.' })?.summary).toBe('Something happened.')
+})
