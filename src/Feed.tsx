@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { whenOf, type Post } from './post.ts'
 import { Actions } from './Actions.tsx'
-import { Headlines } from './Headlines.tsx'
 import { Figure } from './Figure.tsx'
 import { Icon } from './icons/Icon.tsx'
 import { calm } from './calm.ts'
@@ -24,9 +23,9 @@ export function goTo(feed: HTMLElement, screen: number, jump = false) {
 
 const BATCH = 8
 
-/** Screen 0 is the headlines, then one screen per story, and the last one is the end. */
-export function Feed({ posts, updated, covered, seen, onSeen, onOpen, root }: {
-  posts: Post[]; updated?: string; covered: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void
+/** One screen per story, and the last one is the end. */
+export function Feed({ posts, here, active, seen, onSeen, onOpen, onHome, root }: {
+  posts: Post[]; here: boolean; active: boolean; seen: number; onSeen: (screen: number) => void; onOpen: (id: string) => void; onHome: () => void
   root: RefObject<HTMLElement | null>
 }) {
   const [shown, setShown] = useState(BATCH)
@@ -62,8 +61,7 @@ export function Feed({ posts, updated, covered, seen, onSeen, onOpen, root }: {
   }
 
   return (
-    <main className="feed" ref={root} inert={covered} tabIndex={0} onKeyDown={keys} aria-label="Stories">
-      <Headlines posts={posts} updated={updated} onOpen={onOpen} />
+    <main className={here ? 'view feed here' : 'view feed'} id="browse" ref={root} inert={!active} tabIndex={0} onKeyDown={keys} aria-label="Browse">
       {cards.map((p) => (
         <section className="story" key={p.id}>
           <div className="text">
@@ -90,7 +88,7 @@ export function Feed({ posts, updated, covered, seen, onSeen, onOpen, root }: {
           <h2>You’re all caught up.</h2>
           <p className="sum">That was the last seven days.</p>
         </div>
-        <button className="more" onClick={() => goTo(root.current!, 0, true)}>Back to the headlines</button>
+        <button className="more" onClick={onHome}>Back to home</button>
       </section>
     </main>
   )

@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Edition, Written } from './content/schema.ts'
 import type { Live } from './content/live.ts'
 import { find, toPosts, type Post } from './post.ts'
 import { useSaved } from './saved.ts'
 import { Article } from './Article.tsx'
-import { Feed, goTo } from './Feed.tsx'
+import { Feed } from './Feed.tsx'
+import { Headlines } from './Headlines.tsx'
+import { calm } from './calm.ts'
+import { Mark, NAME } from './Brand.tsx'
+import { Tabs, TABS, type Tab } from './Tabs.tsx'
 
 type Raw = { editions: Edition[]; live?: Live; written?: Written[] }
 declare global { interface Window { __NEWS__?: Raw } }
@@ -39,6 +44,8 @@ const today = () => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'n
 
 const inHash = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } }
 
+const tabOf = (hash: string): Tab | undefined => (!hash || hash === 'today' ? 'home' : TABS.find((t) => t === hash))
+
 export function App() {
   const [news, setNews] = useState<News>()
   const [older, setOlder] = useState<Post[]>()
@@ -46,6 +53,8 @@ export function App() {
   const [failed, setFailed] = useState(false)
   const [seen, setSeen] = useState(0)
   const [openId, setOpenId] = useState(inHash)
+  const [tab, setTab] = useState<Tab>(() => tabOf(inHash()) ?? 'home') // a story opens over the tab it was picked from
+  if (tabOf(openId) && tabOf(openId) !== tab) setTab(tabOf(openId)!)
   const [shown, setShown] = useState<Post>() // stays while the page slides away
   const page = useRef<HTMLDivElement>(null)
   const feed = useRef<HTMLElement>(null)
@@ -57,15 +66,16 @@ export function App() {
   }, [])
   useEffect(fetchEdition, [fetchEdition])
 
-  // Refreshes quietly, but only on the first screen, so a story never moves while someone reads it.
-  const idle = seen === 0 && !!news
+  const wanted = tabOf(openId) ? '' : openId
+  // Refreshes quietly, but never while someone is swiping or reading, so a story doesn't move under them.
+  const idle = tab !== 'browse' && !wanted && !!news
   useEffect(() => {
     if (!idle) return
     let last = Date.now()
     const refresh = () => {
       if (document.hidden || Date.now() - last < REFRESH) return
       last = Date.now()
-      load().then(setNews, () => { /* keep what we have */ })
+      load().then((n) => { setNews(n); setSeen(0) }, () => { /* keep what we have */ })
     }
     const timer = setInterval(refresh, 60_000)
     document.addEventListener('visibilitychange', refresh)
@@ -79,7 +89,6 @@ export function App() {
     return () => removeEventListener('hashchange', read)
   }, [])
 
-  const wanted = openId === 'today' ? '' : openId
   const story = news && wanted ? find(news.posts, wanted) ?? find(saved, wanted) ?? find(older ?? [], wanted) : undefined
   const missing = !!news && !!wanted && !story
   useEffect(() => { if (missing && !older) loadOlder().then(setOlder, () => setOlder([])) }, [missing, older])
@@ -93,7 +102,7 @@ export function App() {
   }, [story])
 
   const open = useCallback((id: string) => { 
-    if (!inHash() || inHash() === 'today') opener.current = document.activeElement
+    if (tabOf(inHash())) opener.current = document.activeElement
     cameFromFeed.current = true
     location.hash = encodeURIComponent(id)
   }, [])
@@ -121,16 +130,24 @@ export function App() {
     )
   }
 
+  const go = (t: Tab) => {
+    if (t === tab) (t === 'browse' ? feed.current! : document.getElementById(t)!).scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' })
+    else { flushSync(() => setOpenId(t)); location.hash = t }
+    if (t === 'search') document.querySelector<HTMLInputElement>('#search input')!.focus() // must happen inside the tap, or phones keep the keyboard closed
+  }
   const total = news.posts.length
+  const on = (t: Tab) => t === tab && !story
   return (
     <>
-      <header className="bar">
-        {seen === 0
-          ? <span>{today()}</span>
-          : <button onClick={() => goTo(feed.current!, 0)}>Headlines</button>}
-        <span className="count">{seen === 0 ? `${total} stories` : seen <= total ? `${seen}/${total}` : 'done'}</span>
+      <header className="bar" inert={!!story}>
+        <h1><button onClick={() => go('home')}><Mark />{NAME}</button></h1>
+        <span className="count">{tab !== 'browse' ? today() : seen < total ? `${seen + 1}/${total}` : 'done'}</span>
       </header>
-      <Feed posts={news.posts} updated={news.updated} covered={!!story} root={feed} seen={seen} onSeen={setSeen} onOpen={open} />
+      <div className={story ? 'views behind' : 'views'}>
+        {(['home', 'search', 'saved'] as const).map((v) => <Headlines key={v} view={v} here={v === tab} active={on(v)} posts={news.posts} updated={news.updated} onOpen={open} />)}
+        <Feed key={news.updated} posts={news.posts} here={tab === 'browse'} active={on('browse')} root={feed} seen={seen} onSeen={setSeen} onOpen={open} onHome={() => go('home')} />
+      </div>
+      <Tabs tab={tab} covered={!!story} onPick={go} />
       {missing && older && <p className="gone" role="status">That story is no longer available. <button onClick={close}>OK</button></p>}
       <div className={story ? 'page open' : 'page'} ref={page} role="dialog" aria-modal="true" aria-label="Breakdown" tabIndex={-1}>
         <div className="back"><button onClick={close}>Back</button></div>

@@ -19,42 +19,51 @@ async function visit(name, options, steps) {
   try { await steps(page, context) } catch (e) { problems.push(`${name}: ${e.message.split('\n')[0]}`) }
   await context.close()
 }
-const start = async (p) => { await p.goto(url); await p.waitForSelector('.story'); await p.evaluate(() => document.fonts.ready) }
+const list = '#home li'
+const tab = (p, name) => p.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+const start = async (p) => { await p.goto(url); await p.waitForSelector(list); await p.evaluate(() => document.fonts.ready) }
 
 const walk = (name, width, height) => visit(name, { viewport: { width, height }, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] }, async (p) => {
   await p.addInitScript(() => { delete Navigator.prototype.share }) // the share sheet belongs to the phone, so test the copy
   await start(p)
   const count = () => text(p, '.count')
-  const total = parseInt(await count())
-  check(`${name} opens on the headlines`, total > 20 && await p.locator('.headlines li').count() === 12)
-  check(`${name} every headline says what and when`, await p.locator('.headlines li .fact').count() === 24)
-  check(`${name} headlines are not too wide`, await p.evaluate(() => { const x = document.querySelector('.feed'); return x.scrollWidth <= x.clientWidth }))
+  const total = parseInt(await text(p, '#home .dim'))
+  check(`${name} opens on home`, total > 20 && await p.locator(list).count() === 12)
+  check(`${name} shows the name`, (await text(p, '.bar h1')) === 'Kaps Reporting')
+  check(`${name} every headline says what and when`, await p.locator('#home li .fact').count() === 24)
+  check(`${name} headlines are not too wide`, await p.evaluate(() => { const x = document.querySelector('#home'); return x.scrollWidth <= x.clientWidth }))
   await p.screenshot({ path: `test-results/${name}-headlines.png` })
   await p.getByRole('button', { name: /^Show \d+ more/ }).click()
-  check(`${name} shows more`, await p.locator('.headlines li').count() === 24)
-  await p.getByRole('button', { name: 'Saved', exact: true }).click()
-  check(`${name} explains an empty saved list`, await p.getByText('Nothing saved yet').count() === 1)
-  await p.getByRole('button', { name: 'All', exact: true }).click()
-  const box = p.getByRole('searchbox', { name: 'Search the news' })
-  await box.fill('openssh')
-  await p.waitForTimeout(150)
-  check(`${name} search finds a story`, (await p.locator('.headlines li strong').allInnerTexts()).some((t) => t.includes('OpenSSH')))
-  await p.screenshot({ path: `test-results/${name}-search.png` })
-  await box.fill('zzqqxx')
-  await p.waitForTimeout(150)
-  check(`${name} says when nothing matches`, await p.getByText('No stories about “zzqqxx”').count() === 1 && await p.locator('.headlines li').count() === 0)
-  await box.fill('')
+  check(`${name} shows more`, await p.locator(list).count() === 24)
   await p.getByRole('button', { name: '24 hours', exact: true }).click()
   await p.waitForTimeout(150)
   check(`${name} filters to 24 hours`, await p.getByText('in the last 24 hours').count() === 1)
   await p.getByRole('button', { name: '24 hours', exact: true }).click()
-  await p.locator('.headlines li button').first().click()
+  await tab(p, 'Saved')
+  check(`${name} explains an empty saved list`, await p.getByText('Nothing saved yet').isVisible())
+  await tab(p, 'Search')
+  const box = p.getByRole('searchbox', { name: 'Search the news' })
+  check(`${name} search is ready to type`, await box.evaluate((x) => x === document.activeElement))
+  await box.fill('openssh')
+  await p.waitForTimeout(150)
+  check(`${name} search finds a story`, (await p.locator('#search li strong').allInnerTexts()).some((t) => t.includes('OpenSSH')))
+  await p.screenshot({ path: `test-results/${name}-search.png` })
+  await box.fill('zzqqxx')
+  await p.waitForTimeout(150)
+  check(`${name} says when nothing matches`, await p.getByText('No stories about “zzqqxx”').count() === 1 && await p.locator('#search li').count() === 0)
+  await box.fill('')
+  await p.goBack()
+  check(`${name} back returns to the last tab`, await p.getByText('Nothing saved yet').isVisible())
+  await tab(p, 'Home')
+  await p.evaluate(() => document.querySelector('#home').scrollTo(0, 300))
+  await p.locator('#home li button').nth(3).click()
   await p.waitForTimeout(450)
   check(`${name} headline opens its breakdown`, await p.locator('.page.open').count() === 1)
   await p.goBack()
   await p.waitForTimeout(450)
-  await p.evaluate(() => document.querySelector('.feed').scrollTo(0, 0))
-  await p.evaluate(() => document.querySelectorAll('.story')[0].scrollIntoView())
+  check(`${name} home keeps its place`, await p.evaluate(() => document.querySelector('#home').scrollTop) > 100)
+  await tab(p, 'Browse')
+  check(`${name} browse opens the swipe view`, await p.locator('.story').first().isVisible() && !await p.locator('#home').isVisible())
   await p.waitForTimeout(300)
   for (let i = 0; i < 5; i++) {
     check(`${name} counter ${i}`, (await count()) === `${i + 1}/${total}`, await count())
@@ -86,12 +95,14 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   check(`${name} keeps loading more`, await p.locator('.story').count() >= have + 24, String(await p.locator('.story').count()))
   const tall = await p.evaluate(() => [...document.querySelectorAll('.story')].filter((s) => s.offsetHeight > s.parentElement.clientHeight + 1 || s.scrollWidth > s.clientWidth).map((s) => s.querySelector('h2').textContent))
   check(`${name} every card fits the screen`, tall.length === 0, tall.join(' | '))
-  await p.getByRole('button', { name: 'Headlines', exact: true }).click()
-  await p.waitForTimeout(1200)
-  check(`${name} goes back to the headlines`, (await count()) === `${total} stories`, await count())
-  await p.reload(); await p.waitForSelector('.story')
-  await p.getByRole('button', { name: 'Saved 1', exact: true }).click()
-  check(`${name} keeps saved stories`, await p.locator('.headlines li').count() === 1)
+  await tab(p, 'Browse')
+  await p.waitForTimeout(1500)
+  check(`${name} tapping browse again goes to the newest`, (await count()) === `1/${total}`, await count())
+  await p.getByRole('button', { name: 'Kaps Reporting' }).click()
+  check(`${name} the name leads home`, await p.locator(list).first().isVisible())
+  await p.reload(); await p.waitForSelector(list)
+  await tab(p, 'Saved')
+  check(`${name} keeps saved stories`, await p.locator('#saved li').count() === 1)
   check(`${name} logos load`, await p.evaluate(() => [...document.images].every((x) => x.naturalWidth > 0)))
 })
 
@@ -101,11 +112,11 @@ try {
     visit('offline', { viewport: { width: 390, height: 844 } }, async (p, c) => {
       await start(p)
       await p.evaluate(() => navigator.serviceWorker.ready)
-      await p.waitForFunction(async () => (await (await caches.open('dev-news-v4')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
+      await p.waitForFunction(async () => (await (await caches.open('dev-news-v5')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
       await p.waitForTimeout(600)
       await c.setOffline(true)
       await p.reload()
-      await p.waitForSelector('.story', { timeout: 5000 })
+      await p.waitForSelector(list, { timeout: 5000 })
       check('offline logos', await p.evaluate(() => [...document.images].every((x) => x.complete && x.naturalWidth > 0)))
     }),
     visit('failure', { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
@@ -114,7 +125,7 @@ try {
       await p.getByText('didn’t load').waitFor({ timeout: 5000 })
       await p.unroute('**/content/**')
       await p.getByRole('button', { name: 'Try again' }).click()
-      await p.waitForSelector('.story', { timeout: 5000 })
+      await p.waitForSelector(list, { timeout: 5000 })
     }),
     visit('link', { viewport: { width: 390, height: 844 } }, async (p) => {
       await p.goto(`${url}#openssh-10-7`)
@@ -127,7 +138,7 @@ try {
     visit('no-live', { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
       await p.route('**/live.json', (r) => r.abort())
       await start(p)
-      check('works without the live part', await p.locator('.headlines li').count() === 5)
+      check('works without the live part', await p.locator(list).count() === 5)
     }),
     visit('shared', { viewport: { width: 390, height: 844 } }, async (p) => {
       await p.goto(`${url}s/openssh-10-7.html`)
@@ -156,6 +167,7 @@ try {
     }),
     visit('calm', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' }, async (p) => {
       await start(p)
+      await tab(p, 'Browse')
       check('reduced motion hides nothing', await p.locator('.wait').count() === 0)
     }),
   ])

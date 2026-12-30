@@ -1,6 +1,6 @@
 {
-  "name": "Developer news",
-  "short_name": "Dev news",
+  "name": "Kaps Reporting",
+  "short_name": "Kaps",
   "description": "What happened in tech in the last 24 hours, for developers.",
   "id": "./", "start_url": "./", "scope": "./",
   "display": "standalone", "orientation": "portrait",

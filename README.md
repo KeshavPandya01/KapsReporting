@@ -1,4 +1,4 @@
-# Developer news
+# Kaps Reporting
 
 What happened in tech in the last 24 hours, for developers. A phone-first web app you can install.
 
