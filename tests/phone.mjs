@@ -168,10 +168,12 @@ try {
       await p.waitForTimeout(450)
       check('direct link closes', await p.locator('.page.open').count() === 0)
     }),
-    ...['broken', 'tiny'].map((how) => visit(`${how} pictures`, { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
-      await p.route(outside, (r) => how === 'broken' ? r.abort() : r.fulfill({ contentType: 'image/svg+xml', body: photo(120, 120) }))
+    ...['broken', 'tiny', 'no'].map((how) => visit(`${how} pictures`, { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
+      await p.route(outside, (r) => how !== 'tiny' ? r.abort() : r.fulfill({ contentType: 'image/svg+xml', body: photo(120, 120) }))
+      if (how === 'no') await p.route('**/*.webp', (r) => r.abort())
       await start(p); await p.waitForTimeout(900)
-      check(`${how} pictures become drawings`, await p.evaluate(() => { const seen = [...document.querySelectorAll('#home .cover')].slice(0, 5); return seen.every((c) => c.classList.contains('drawn') && c.querySelector('.art path')) }))
+      if (how !== 'no') check(`${how} pictures become stock photos`, await p.evaluate(() => { const seen = [...document.querySelectorAll('#home .cover')].slice(0, 5); return seen.every((c) => c.classList.contains('shown') && /\.webp$/.test(c.querySelector('.photo').src)) && seen[0].querySelector('.from').textContent === 'Stock photo' }))
+      else check(`${how} pictures become drawings`, await p.evaluate(() => { const seen = [...document.querySelectorAll('#home .cover')].slice(0, 5); return seen.every((c) => c.classList.contains('drawn') && c.querySelector('.art path')) }))
     })),
     ...[[390, 844], [320, 568]].map(([width, height]) => visit(`swipe ${width}`, { viewport: { width, height }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }, async (p, c) => {
       await start(p)
@@ -208,18 +210,18 @@ try {
       check(`${n} browse keeps its place`, (await text(p, '.count')).startsWith('2/') && title.length > 0, await text(p, '.count'))
       await p.setViewportSize({ width: height, height: width }); await p.waitForTimeout(400); await is('turning the phone', 'Browse', 1)
     })),
-    ...[[375, 829], [390, 844], [412, 915]].map(([width, height]) => visit(`gaps ${width}`, { viewport: { width, height }, serviceWorkers: 'block' }, async (p) => {
+    ...[[375, 829], [390, 844], [412, 915], [1536, 742], [1440, 900], [1280, 620], [900, 700]].map(([width, height]) => visit(`gaps ${width}`, { viewport: { width, height }, serviceWorkers: 'block' }, async (p) => {
       await start(p); await tab(p, 'Browse'); await p.waitForTimeout(300)
       const gaps = await p.evaluate(async () => {
         for (let n = 0; n < 45; n++) { [...document.querySelectorAll('.story')].at(-2)?.scrollIntoView(); await new Promise((r) => setTimeout(r, 50)) }
         return [...document.querySelectorAll('.story:not(.end)')].map((s) => {
           const box = s.querySelector('.extra'), b = box.getBoundingClientRect(), fit = [...box.children].map((c) => c.getBoundingClientRect()).filter((r) => r.left < b.right - 5)
-          return { gap: Math.round((b.height - fit.reduce((t, r) => t + r.height, 0)) / (fit.length + 2)), cut: fit.some((r) => r.bottom > b.bottom + 1), shown: fit.length, title: s.querySelector('h2').textContent }
+          return { gap: Math.round((b.height - fit.reduce((t, r) => t + r.height, 0)) / (fit.length + 2)), cut: fit.some((r) => r.height && r.bottom > b.bottom + 1) || s.scrollHeight > s.clientHeight + 1 || s.offsetHeight > s.parentElement.clientHeight + 1, shown: fit.length, title: s.querySelector('h2').textContent }
         })
       })
       const sorted = gaps.map((g) => g.gap).sort((a, b) => a - b)
       console.log(`gaps ${width}: ${gaps.length} cards, middle ${sorted[sorted.length >> 1]}px, 9 in 10 under ${sorted[Math.floor(sorted.length * .9)]}px, largest ${sorted.at(-1)}px`)
-      check(`gaps ${width} no large empty space`, sorted[Math.floor(sorted.length * .9)] <= 30, JSON.stringify(gaps.filter((g) => g.gap > 30).slice(0, 4)))
+      if (width < 860) check(`gaps ${width} no large empty space`, sorted[Math.floor(sorted.length * .9)] <= 30, JSON.stringify(gaps.filter((g) => g.gap > 30).slice(0, 4)))
       check(`gaps ${width} nothing is cut in half`, !gaps.some((g) => g.cut), gaps.find((g) => g.cut)?.title)
     })),
     visit('pictures', { viewport: { width: 320, height: 568 }, serviceWorkers: 'block' }, async (p) => {

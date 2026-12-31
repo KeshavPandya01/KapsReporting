@@ -1,7 +1,7 @@
 // Keeps the last edition readable offline.
 // Pages and news: network first, so readers never see old news while online.
 // Built files: cache first, because their names change whenever their contents do.
-const CACHE = 'dev-news-v8'
+const CACHE = 'dev-news-v9'
 const at = (path) => new URL(path, self.registration.scope).href // the app may live in a subfolder
 
 self.addEventListener('install', () => self.skipWaiting())

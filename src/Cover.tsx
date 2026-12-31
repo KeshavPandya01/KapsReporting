@@ -17,13 +17,16 @@ export const Art = memo(function Art({ topic, seed, small }: { topic: Topic; see
   )
 })
 
+const photos = import.meta.glob<string>('./stock/*.webp', { eager: true, query: '?url', import: 'default' })
+
 /** What happened to each picture, so a story that comes back into view doesn't flicker. */
 const known = new Map<string, 'shown' | 'drawn'>()
 
-/** A story's picture: the one its source publishes, or our own drawing when there is none, or it is too small, or it doesn't load. */
+/** A story's picture: the one its source publishes, else a free photo that fits the topic, else our own drawing. A picture that is too small or doesn't load counts as none. */
 export function Cover({ post: p, small = false, children }: { post: Post; small?: boolean; children?: ReactNode }) {
-  const topic = topicOf(p), icons = p.icons.slice(0, small ? 1 : 3), url = p.picture?.url
+  const topic = topicOf(p), icons = p.icons.slice(0, small ? 1 : 3), stock = photos[`./stock/${p.stock}.webp`]
   const [, redraw] = useState(0)
+  const url = [p.picture?.url, stock].find((u) => u && known.get(u) !== 'drawn')
   const is = url ? known.get(url) ?? 'waiting' : 'drawn'
   const settle = (how: 'shown' | 'drawn') => { known.set(url!, how); redraw((n) => n + 1) }
   const loaded = (e: SyntheticEvent<HTMLImageElement>) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; settle(w >= 400 && w >= h && w <= h * 3 ? 'shown' : 'drawn') }
@@ -32,10 +35,10 @@ export function Cover({ post: p, small = false, children }: { post: Post; small?
   return (
     <span className={`cover ${small ? 'small ' : ''}${is}`} data-topic={topic}>
       {is === 'drawn' && <Art topic={topic} seed={p.id} small={small} />}
-      {is !== 'drawn' && !small && <img className="glow" {...from} />}
-      {is !== 'drawn' && <img className="photo" {...from} onLoad={loaded} onError={failed} />}
+      {is !== 'drawn' && !small && <img key={`${url} glow`} className="glow" {...from} />}
+      {is !== 'drawn' && <img key={url} className="photo" {...from} onLoad={loaded} onError={failed} />}
       {is === 'drawn' && <span className="logos" data-n={icons.length} aria-hidden="true">{icons.map((id) => <Logo key={id} id={id} />)}</span>}
-      {!small && <span className="tags">{children}{is === 'shown' && <span className="from"><Camera size={13} aria-hidden="true" /><span className="hidden">Picture from </span><span>{p.picture!.from}</span></span>}</span>}
+      {!small && <span className="tags">{children}{is === 'shown' && <span className="from"><Camera size={13} aria-hidden="true" />{url === stock ? <span>Stock photo</span> : <><span className="hidden">Picture from </span><span>{p.picture!.from}</span></>}</span>}</span>}
     </span>
   )
 }

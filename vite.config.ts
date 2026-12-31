@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config'
 const fileList: Plugin = {
   name: 'file-list',
   generateBundle(_, bundle) {
-    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.woff'))
+    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !/\.(woff|webp)$/.test(f)) // stock photos are saved once they are seen
     this.emitFile({ type: 'asset', fileName: 'files.json', source: JSON.stringify([...files, 'manifest.webmanifest', 'icon-192.png']) })
   },
 }

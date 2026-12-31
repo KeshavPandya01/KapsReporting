@@ -1,3 +1,4 @@
+import { giveStock } from './stock.ts'
 import type { Edition, Figure, Story, Written } from './content/schema.ts'
 import type { Detail, LiveItem } from './content/live.ts'
 import { ago, date } from './ago.ts'
@@ -17,6 +18,8 @@ export type Post = {
   icons: Story['icons']
   /** The source's own preview picture. It is loaded from the source and credited to it. */
   picture?: { url: string; from: string }
+  /** Our own free photo, for when there is no picture or it can't be used. */
+  stock?: string
   headline: string
   summary: string
   affected: string
@@ -183,7 +186,9 @@ export function toPosts(editions: Edition[], live: LiveItem[], written: Written[
   }
   // A joined story takes the first picture any of its reports has.
   for (const p of posts) { const picture = [p.id, ...p.also].map((id) => pictures.get(id)).find(Boolean); if (picture) p.picture = picture }
-  return posts.sort((a, b) => b.at.localeCompare(a.at))
+  posts.sort((a, b) => b.at.localeCompare(a.at))
+  giveStock(posts)
+  return posts
 }
 
 export const find = (posts: Post[], id: string) => posts.find((p) => p.id === id) ?? posts.find((p) => p.also.includes(id))
