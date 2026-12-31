@@ -13,7 +13,8 @@
     "live": "node scripts/live.ts",
     "write": "node scripts/write.ts",
     "collect": "node scripts/collect.ts",
-    "one-file": "node scripts/one-file.ts"
+    "one-file": "node scripts/one-file.ts",
+    "widget": "vite build --config vite.widget.config.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.2",

@@ -1,0 +1,25 @@
+/* The desktop widget. Colours, covers and type come from styles.css. */
+body { height: 100vh; font-size: 15px; user-select: none; -webkit-user-select: none; cursor: default; }
+.pill { height: 100%; display: flex; align-items: center; padding: 0 8px 0 4px; }
+.tell { flex: 1; height: 44px; display: flex; align-items: center; gap: 11px; padding: 0 12px; border-radius: 10px; font: 600 15px/1 var(--sans); white-space: nowrap; }
+.round { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--dim); }
+.tell:hover, .round:hover { background: var(--raise); } .round:hover { color: var(--ink); }
+:focus-visible { outline-offset: -2px; border-radius: 8px; }
+
+.card { height: 100%; display: flex; flex-direction: column; }
+.card header { flex: none; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 16px; }
+.card h1 { display: flex; align-items: center; gap: 9px; font: 600 16px/1 var(--mono); letter-spacing: -.045em; }
+.card ol { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px; scrollbar-width: thin; scrollbar-color: var(--raise) transparent; }
+.card li button { width: 100%; display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 14px; text-align: left; font-weight: 400; transition: background .15s; }
+.card li button:hover { background: var(--fill); }
+.card li[aria-current] button { background: var(--raise); }
+.card strong { font-size: 15px; line-height: 1.3; letter-spacing: -.006em; text-wrap: pretty; }
+.card .meta { font-size: 13px; }
+.card .cover.small { width: 60px; height: 60px; border-radius: 12px; } .card .small .logos { --s: 25px; }
+.card .lead button { flex-direction: column; align-items: stretch; gap: 10px; }
+.card .lead .cover { height: 136px; border-radius: 14px; } .card .lead strong { font-size: 19px; line-height: 1.22; letter-spacing: -.012em; text-wrap: balance; }
+.card footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+.aloud { min-width: 128px; height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 600; }
+.aloud:hover { background: #fff; }
+.say { padding: 24px 16px; display: grid; gap: 16px; justify-items: start; color: #cdd1d8; }
+.wait { padding: 0 16px; display: grid; gap: 14px; } .wait .ghost { width: 100%; height: 56px; margin: 0; } .wait .big { height: 136px; }

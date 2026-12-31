@@ -31,3 +31,15 @@ A day's written stories are one file in `public/content/`. See `docs/editor.md` 
 Logos come from Devicon (MIT) and Simple Icons (CC0), line icons from Lucide (ISC), fonts are IBM Plex (OFL). Logos are trademarks of their owners and only show what a story is about.
 
 Browse shows only stories this device hasn't shown before (`src/seen.ts`): half a second on screen, or opening the breakdown, counts as seen. Home, Search and Saved always show everything.
+
+## Desktop widget (Windows)
+
+A small window for the desktop. It stays quiet until you ask, then shows the five most important stories of the last 24 hours and can read them aloud.
+
+```
+powershell -ExecutionPolicy Bypass -File widget\setup.ps1   # needs Python 3 and Node; makes a desktop shortcut, Ctrl+Alt+N
+node tests/widget.mjs                                        # tests its screen (after npm run widget)
+widget\.venv\Scripts\python -m unittest discover widget      # tests its Windows side
+```
+
+`src/brief.ts` picks the stories with fixed rules: the kind of event, whether to act now, how widely used the product is, the severity score, the Hacker News points, the number of outlets and the age. At most 3 are about security. `src/widget/` is the screen, and `widget/app.py` is the window and the voice (the one built into Windows, offline). It reads the news from the live site. Other programs on the computer can ask it to `show`, `read` or `stop` over the named pipe `kaps-reporting-widget`; JARVIS does this for "tell me the news".

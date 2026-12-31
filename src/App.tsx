@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft } from 'lucide-react'
-import type { Edition, Written } from './content/schema.ts'
-import type { Live } from './content/live.ts'
-import { find, toPosts, type Post } from './post.ts'
+import { load, loadOlder, type News } from './load.ts'
+import { find, type Post } from './post.ts'
 import { useSaved } from './saved.ts'
 import { markSeen, unseen } from './seen.ts'
 import { Article } from './Article.tsx'
@@ -14,34 +13,7 @@ import { calm } from './calm.ts'
 import { Mark, NAME } from './Brand.tsx'
 import { Tabs, TABS, type Tab } from './Tabs.tsx'
 
-type Raw = { editions: Edition[]; live?: Live; written?: Written[] }
-declare global { interface Window { __NEWS__?: Raw } }
-
-type News = { posts: Post[]; updated?: string }
 const REFRESH = 10 * 60_000
-const WEEK = 7 * 86_400_000
-
-async function get(file: string) {
-  const r = await fetch(`${import.meta.env.BASE_URL}content/${file}`)
-  if (!r.ok) throw new Error(`${file}: ${r.status}`)
-  return r.json()
-}
-const editions = (days: string[]) => Promise.all(days.map((d) => get(`${d}.json`) as Promise<Edition>))
-const breakdowns = (): Promise<Written[]> => get('written.json').then((w) => w.items, () => [])
-async function load(): Promise<News> {
-  if (window.__NEWS__) return { posts: toPosts(window.__NEWS__.editions, window.__NEWS__.live?.items ?? [], window.__NEWS__.written), updated: window.__NEWS__.live?.updated }
-  const { days } = await get('index.json') as { days: string[] }
-  // The written stories still work if the automatic part can't be read.
-  const [byHand, live, written] = await Promise.all([editions(days.filter((d, n) => n === 0 || Date.now() - Date.parse(d) < WEEK)), get('live.json').catch(() => undefined) as Promise<Live | undefined>, breakdowns()])
-  return { posts: toPosts(byHand, live?.items ?? [], written), updated: live?.updated }
-}
-/** Shared links outlive the feed, so older stories are kept in files of their own. */
-async function loadOlder(): Promise<Post[]> {
-  if (window.__NEWS__) return []
-  const { days } = await get('index.json') as { days: string[] }
-  const [byHand, older, written] = await Promise.all([editions(days), get('older.json').catch(() => undefined) as Promise<Live | undefined>, breakdowns()])
-  return toPosts(byHand, older?.items ?? [], written)
-}
 
 const today = () => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date()).replace(',', '')
 
