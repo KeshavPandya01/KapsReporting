@@ -13,8 +13,13 @@ const problems = []
 const check = (name, ok, got = '') => { if (!ok) problems.push(`${name} ${got}`) }
 const text = (p, s) => p.locator(s).innerText()
 
-async function visit(name, options, steps) {
+// Pictures come from news sites. The checks use a stand-in, so they don't depend on those sites or load them.
+const photo = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#47a"/></svg>`
+const outside = (u) => u.protocol === 'https:' && !/github|goatcounter/.test(u.hostname)
+async function visit(name, options, steps, asked = true) {
   const context = await browser.newContext(options)
+  if (asked) await context.addInitScript(() => { if (!localStorage.getItem('my-picks')) localStorage.setItem('my-picks', '{"asked":true}') })
+  await context.route(outside, (r) => r.fulfill({ contentType: 'image/svg+xml', body: photo(1200, 630) }))
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
@@ -32,7 +37,7 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   const total = parseInt(await text(p, '#home .dim'))
   check(`${name} opens on home`, total > 20 && await p.locator(list).count() >= 12)
   check(`${name} shows the name`, (await text(p, '.bar h1')) === 'Kaps Reporting')
-  check(`${name} every headline has a cover, what was affected and when`, await p.evaluate(() => [...document.querySelectorAll('#home li')].every((li) => li.querySelector('.cover .art path') && li.querySelector('.logos .icon') && li.querySelector('.who').textContent && li.querySelector('.meta').lastChild.textContent)))
+  check(`${name} every headline has a cover, what was affected and when`, await p.evaluate(() => [...document.querySelectorAll('#home li')].every((li) => (li.querySelector('.cover .photo') || (li.querySelector('.cover .art path') && li.querySelector('.logos .icon'))) && li.querySelector('.who').textContent && li.querySelector('.meta').lastChild.textContent)))
   check(`${name} headlines are not too wide`, await p.evaluate(() => { const x = document.querySelector('#home'); return x.scrollWidth <= x.clientWidth }))
   await p.screenshot({ path: `test-results/${name}-headlines.png` })
   const scroll = async (by) => { await p.evaluate(async (d) => { for (let i = 0; i < 10; i++) { document.querySelector('#home').scrollBy(0, d / 10); await new Promise((r) => setTimeout(r, 30)) } }, by); await p.waitForTimeout(350) }
@@ -120,7 +125,7 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   check(`${name} keeps loading more`, await p.locator('.story').count() >= have + 24, String(await p.locator('.story').count()))
   const tall = await p.evaluate(() => [...document.querySelectorAll('.story')].filter((s) => s.offsetHeight > s.parentElement.clientHeight + 1 || s.scrollWidth > s.clientWidth).map((s) => s.querySelector('h2').textContent))
   check(`${name} every card fits the screen`, tall.length === 0, tall.join(' | '))
-  const tiny = await p.evaluate(() => [...document.querySelectorAll('.story:not(.end)')].filter((s) => { const c = s.querySelector('.cover'), k = c.querySelector('.kind').getBoundingClientRect(), l = c.querySelector('.logos .icon').getBoundingClientRect(); return c.offsetHeight < 120 || (l.bottom > k.top + 10 && l.left < k.right - 4) }).map((s) => `${s.querySelector('.cover').offsetHeight} ${s.querySelector('h2').textContent}`))
+  const tiny = await p.evaluate(() => [...document.querySelectorAll('.story:not(.end)')].filter((s) => { const c = s.querySelector('.cover'), k = c.querySelector('.kind').getBoundingClientRect(), l = c.querySelector('.logos .icon')?.getBoundingClientRect(); return c.offsetHeight < 120 || (l && l.bottom > k.top + 10 && l.left < k.right - 4) }).map((s) => `${s.querySelector('.cover').offsetHeight} ${s.querySelector('h2').textContent}`))
   check(`${name} every cover has room for its logo`, tiny.length === 0, tiny.join(' | '))
   await p.waitForTimeout(700) // long enough for the last card to count as seen
   await tab(p, 'Browse')
@@ -132,7 +137,7 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   await p.reload(); await p.waitForSelector(list)
   await tab(p, 'Saved')
   check(`${name} keeps saved stories`, await p.locator('#saved li').count() === 1)
-  check(`${name} logos load`, await p.evaluate(() => [...document.images].every((x) => x.naturalWidth > 0)))
+  check(`${name} logos load`, await p.evaluate(() => [...document.querySelectorAll('img:not(.photo, .glow)')].every((x) => x.naturalWidth > 0)))
 })
 
 try {
@@ -141,12 +146,12 @@ try {
     visit('offline', { viewport: { width: 390, height: 844 } }, async (p, c) => {
       await start(p)
       await p.evaluate(() => navigator.serviceWorker.ready)
-      await p.waitForFunction(async () => (await (await caches.open('dev-news-v7')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
+      await p.waitForFunction(async () => (await (await caches.open('dev-news-v8')).keys()).some((r) => r.url.includes('/content/2')), null, { timeout: 8000 })
       await p.waitForTimeout(600)
       await c.setOffline(true)
       await p.reload()
       await p.waitForSelector(list, { timeout: 5000 })
-      check('offline logos', await p.evaluate(() => [...document.images].every((x) => x.complete && x.naturalWidth > 0)))
+      check('offline logos', await p.evaluate(() => [...document.querySelectorAll('img:not(.photo, .glow)')].every((x) => x.complete && x.naturalWidth > 0)))
     }),
     visit('failure', { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
       await p.route('**/content/**', (r) => r.abort())
@@ -163,6 +168,55 @@ try {
       await p.getByRole('button', { name: 'Back', exact: true }).click()
       await p.waitForTimeout(450)
       check('direct link closes', await p.locator('.page.open').count() === 0)
+    }),
+    ...[[390, 844], [320, 568]].map(([width, height]) => visit(`questions ${width}`, { viewport: { width, height }, serviceWorkers: 'block' }, async (p) => {
+      await p.goto(url); await p.waitForSelector('.picker')
+      const n = `questions ${width}`, pick = (x) => p.locator('.picker').getByRole('button', { name: x, exact: true }).click()
+      check(`${n} the page behind is off`, await p.evaluate(() => document.querySelector('#home').inert && document.querySelector('.tabs').inert))
+      check(`${n} starts with nothing`, await p.getByText('Nothing picked yet').isVisible())
+      await pick('Python'); await pick('Linux'); await pick('Linux')
+      check(`${n} a second tap takes it back`, await p.locator('.stack [aria-pressed=true]').count() === 1)
+      await p.screenshot({ path: `test-results/picks-${width}-1.png` })
+      await pick('Next'); await pick('Outages'); await pick('Back')
+      check(`${n} back keeps the answers`, await p.locator('.stack [aria-pressed=true]').count() === 1)
+      await pick('Next'); await p.screenshot({ path: `test-results/picks-${width}-2.png` })
+      check(`${n} fits`, await p.evaluate(() => { const b = document.querySelector('.picker-body'); return b.scrollWidth <= b.clientWidth && document.querySelector('.picker-foot').getBoundingClientRect().bottom <= innerHeight + 1 }))
+      const said = parseInt(await text(p, '.picker-foot p'))
+      await pick('Show my feed'); await p.waitForSelector('#home li')
+      check(`${n} shows that many`, said > 0 && parseInt(await text(p, '#home .dim')) === said, String(said))
+      check(`${n} opens on your feed`, await p.getByRole('button', { name: 'For you', exact: true }).getAttribute('aria-pressed') === 'true')
+      const first = await p.locator('#home li strong').first().innerText()
+      await tab(p, 'Browse'); await p.waitForTimeout(200)
+      check(`${n} browse starts with yours and keeps the rest`, await p.locator('.story h2').first().innerText() === first && parseInt((await text(p, '.count')).split('/')[1]) > said)
+      await tab(p, 'Home'); await p.getByRole('button', { name: 'All', exact: true }).click()
+      check(`${n} all still shows everything`, parseInt(await text(p, '#home .dim')) > said)
+      await p.reload(); await p.waitForSelector('#home li')
+      check(`${n} asks only once`, await p.locator('.picker').count() === 0 && parseInt(await text(p, '#home .dim')) === said)
+      await p.getByRole('button', { name: 'Your picks' }).click(); await pick('Cancel')
+      check(`${n} cancel changes nothing`, parseInt(await text(p, '#home .dim')) === said)
+    }, false)),
+    visit('skip', { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
+      await p.goto(`${url}#openssh-10-7`); await p.waitForSelector('.page.open')
+      check('a shared story comes before the questions', await p.locator('.picker').count() === 0)
+      await p.goto('about:blank'); await p.goto(url); await p.locator('.picker').getByRole('button', { name: 'Skip' }).click()
+      check('skipping shows everything', await p.getByRole('button', { name: 'Pick topics' }).isVisible() && await p.getByRole('button', { name: 'For you' }).count() === 0)
+      await p.reload(); await p.waitForSelector(list); check('skipping is remembered', await p.locator('.picker').count() === 0)
+    }, false),
+    ...['broken', 'tiny'].map((how) => visit(`${how} pictures`, { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
+      await p.route(outside, (r) => how === 'broken' ? r.abort() : r.fulfill({ contentType: 'image/svg+xml', body: photo(120, 120) }))
+      await start(p); await p.waitForTimeout(900)
+      check(`${how} pictures become drawings`, await p.evaluate(() => { const seen = [...document.querySelectorAll('#home .cover')].slice(0, 5); return seen.every((c) => c.classList.contains('drawn') && c.querySelector('.art path')) }))
+    })),
+    visit('pictures', { viewport: { width: 320, height: 568 }, serviceWorkers: 'block' }, async (p) => {
+      await start(p); await tab(p, 'Browse'); await p.waitForTimeout(900)
+      const big = p.locator('.story .cover.shown').first()
+      check('a picture names its source', await big.locator('.from').innerText().then((t) => /[a-z]\.[a-z]/.test(t), () => false))
+      const clash = await p.evaluate(async () => {
+        for (let n = 0; n < 60; n++) { [...document.querySelectorAll('.story')].at(-2)?.scrollIntoView(); await new Promise((r) => setTimeout(r, 50)) }
+        for (const s of document.querySelectorAll('.story')) { s.scrollIntoView(); await new Promise((r) => setTimeout(r, 15)) }
+        return [...document.querySelectorAll('.story .cover.shown')].filter((c) => { const k = c.querySelector('.kind').getBoundingClientRect(), f = c.querySelector('.from').getBoundingClientRect(); return k.right > f.left || f.right > innerWidth || f.width < 50 }).map((c) => c.innerText)
+      })
+      check('labels on a picture never overlap', clash.length === 0 && await p.locator('.story .cover.shown').count() > 40, `${clash.join(' | ')} of ${await p.locator('.story .cover.shown').count()}`)
     }),
     visit('all seen', { viewport: { width: 360, height: 640 }, serviceWorkers: 'block' }, async (p) => {
       await start(p)
@@ -252,4 +306,4 @@ try {
   ])
 } finally { await browser.close(); await server.close() }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1) }
-console.log('Phone checks passed: 3 screen sizes, offline, failed load, no live feed, direct and shared links, seen stories, every story page, reduced motion.')
+console.log('Phone checks passed: 3 screen sizes, offline, failed load, no live feed, direct and shared links, seen stories, every story page, the two questions, missing pictures, reduced motion.')

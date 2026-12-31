@@ -15,6 +15,8 @@ export type Post = {
   urgency: 'act-now' | 'plan' | 'know'
   ongoing?: boolean
   icons: Story['icons']
+  /** The source's own preview picture. It is loaded from the source and credited to it. */
+  picture?: { url: string; from: string }
   headline: string
   summary: string
   affected: string
@@ -33,6 +35,9 @@ export type Post = {
 }
 
 export const whenOf = (p: Post) => p.when ?? (p.dayOnly ? date(p.at) : `${date(p.at)}, ${ago(p.at)}`)
+
+const siteOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
+const pictureOf = (i: LiveItem): Post['picture'] => (i.image ? { url: i.image, from: siteOf(i.url) } : undefined)
 
 export function fromStory(s: Story, day: string): Post {
   const { steps, ...rest } = s
@@ -151,6 +156,7 @@ export function toPosts(editions: Edition[], live: LiveItem[], written: Written[
   const done = new Map(written.map((w) => [w.id, w]))
   const posts = editions.flatMap((e) => e.stories.map((s) => fromStory(s, e.date)))
   const by = new Map<string, Report[]>()
+  const pictures = new Map(live.map((i) => [key(i.id), pictureOf(i)]))
   const full = (p: Post, w: Written | undefined, at: string): Post => (w?.story ? explained(p, { ...fromStory(w.story, at.slice(0, 10)), at }) : p)
   const later: { p: Post; w: Written; at: string }[] = []
   for (const i of live) {
@@ -175,6 +181,8 @@ export function toPosts(editions: Edition[], live: LiveItem[], written: Written[
     if (w.story && !home.when) Object.assign(home, mine, { id: home.id, at: home.at })
     Object.assign(home, { sources, also })
   }
+  // A joined story takes the first picture any of its reports has.
+  for (const p of posts) { const picture = [p.id, ...p.also].map((id) => pictures.get(id)).find(Boolean); if (picture) p.picture = picture }
   return posts.sort((a, b) => b.at.localeCompare(a.at))
 }
 

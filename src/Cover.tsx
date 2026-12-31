@@ -1,12 +1,13 @@
-import { memo, type ReactNode } from 'react'
-import { art, SMALL, topicOf, WIDE } from './art.ts'
+import { memo, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { Camera } from 'lucide-react'
+import { art, SMALL, topicOf, WIDE, type Topic } from './art.ts'
 import type { Post } from './post.ts'
 import { Logo } from './icons/Logo.tsx'
 
 const URGENCY = { 'act-now': 'act now', plan: 'plan for it', know: 'good to know' } as const
 export const urgencyOf = (p: Post) => (p.ongoing ? 'still going' : URGENCY[p.urgency])
 
-const Art = memo(function Art({ topic, seed, small }: { topic: ReturnType<typeof topicOf>; seed: string; small: boolean }) {
+export const Art = memo(function Art({ topic, seed, small }: { topic: Topic; seed: string; small: boolean }) {
   const size = small ? SMALL : WIDE
   const fit = topic === 'outage' || topic === 'release' ? 'none' : 'xMidYMid slice' // bars stretch, so none of them is cut off
   return (
@@ -16,14 +17,25 @@ const Art = memo(function Art({ topic, seed, small }: { topic: ReturnType<typeof
   )
 })
 
-/** A story's picture, drawn from its topic and logo. */
+/** What happened to each picture, so a story that comes back into view doesn't flicker. */
+const known = new Map<string, 'shown' | 'drawn'>()
+
+/** A story's picture: the one its source publishes, or our own drawing when there is none, or it is too small, or it doesn't load. */
 export function Cover({ post: p, small = false, children }: { post: Post; small?: boolean; children?: ReactNode }) {
-  const topic = topicOf(p), icons = p.icons.slice(0, small ? 1 : 3)
+  const topic = topicOf(p), icons = p.icons.slice(0, small ? 1 : 3), url = p.picture?.url
+  const [, redraw] = useState(0)
+  const is = url ? known.get(url) ?? 'waiting' : 'drawn'
+  const settle = (how: 'shown' | 'drawn') => { known.set(url!, how); redraw((n) => n + 1) }
+  const loaded = (e: SyntheticEvent<HTMLImageElement>) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; settle(w >= 400 && w >= h && w <= h * 3 ? 'shown' : 'drawn') }
+  const failed = () => { settle('drawn'); if (!navigator.onLine) addEventListener('online', () => known.delete(url!), { once: true }) } // without a connection it is worth another try later
+  const from = { src: url, alt: '', referrerPolicy: 'no-referrer', loading: 'lazy', decoding: 'async', draggable: false } as const
   return (
-    <span className={small ? 'cover small' : 'cover'} data-topic={topic}>
-      <Art topic={topic} seed={p.id} small={small} />
-      <span className="logos" data-n={icons.length} aria-hidden="true">{icons.map((id) => <Logo key={id} id={id} />)}</span>
-      {children}
+    <span className={`cover ${small ? 'small ' : ''}${is}`} data-topic={topic}>
+      {is === 'drawn' && <Art topic={topic} seed={p.id} small={small} />}
+      {is !== 'drawn' && !small && <img className="glow" {...from} />}
+      {is !== 'drawn' && <img className="photo" {...from} onLoad={loaded} onError={failed} />}
+      {is === 'drawn' && <span className="logos" data-n={icons.length} aria-hidden="true">{icons.map((id) => <Logo key={id} id={id} />)}</span>}
+      {!small && <span className="tags">{children}{is === 'shown' && <span className="from"><Camera size={13} aria-hidden="true" /><span className="hidden">Picture from </span><span>{p.picture!.from}</span></span>}</span>}
     </span>
   )
 }

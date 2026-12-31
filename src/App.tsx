@@ -8,6 +8,8 @@ import { markSeen, unseen } from './seen.ts'
 import { Article } from './Article.tsx'
 import { Feed } from './Feed.tsx'
 import { Headlines } from './Headlines.tsx'
+import { Picks } from './Picks.tsx'
+import { useTaste, yoursFirst } from './taste.ts'
 import { count } from './count.ts'
 import { calm } from './calm.ts'
 import { Mark, NAME } from './Brand.tsx'
@@ -38,8 +40,10 @@ export function App() {
   const [failed, setFailed] = useState(false)
   const [seen, setSeen] = useState(0)
   // Browse shows only new stories. Its list is fixed until the next refresh, so nothing vanishes while someone swipes.
+  const taste = useTaste()
+  const [picking, setPicking] = useState(false)
   const [round, setRound] = useState({ n: 0, all: false })
-  const fresh = useMemo(() => (!news ? [] : round.all ? news.posts : unseen(news.posts)), [news, round])
+  const fresh = useMemo(() => (!news ? [] : yoursFirst(round.all ? news.posts : unseen(news.posts), taste)), [news, round, taste])
   const [openId, setOpenId] = useState(inHash)
   const [tab, setTab] = useState<Tab>(() => tabOf(inHash()) ?? 'home') // a story opens over the tab it was picked from
   if (tabOf(openId) && tabOf(openId) !== tab) setTab(tabOf(openId)!)
@@ -131,18 +135,20 @@ export function App() {
     if (t === 'search') document.querySelector<HTMLInputElement>('#search input')!.focus() // must happen inside the tap, or phones keep the keyboard closed
   }
   const total = fresh.length
-  const on = (t: Tab) => t === tab && !story
+  const asking = !story && !missing && (picking || !taste.asked) // someone who follows a link reads that story first
+  const on = (t: Tab) => t === tab && !story && !asking
   return (
     <>
-      <header className="bar" inert={!!story}>
+      <header className={tab === 'browse' ? 'bar over' : 'bar'} inert={!!story || asking}>
         <h1><button onClick={() => go('home')}><Mark />{NAME}</button></h1>
         <span className="count">{tab !== 'browse' ? today() : seen < total ? `${seen + 1}/${total}` : 'done'}</span>
       </header>
       <div className={story ? 'views behind' : 'views'}>
-        {(['home', 'search', 'saved'] as const).map((v) => <Headlines key={v} view={v} here={v === tab} active={on(v)} posts={news.posts} updated={news.updated} onOpen={open} />)}
+        {(['home', 'search', 'saved'] as const).map((v) => <Headlines key={v} view={v} here={v === tab} active={on(v)} posts={news.posts} updated={news.updated} onOpen={open} onPicks={() => setPicking(true)} />)}
         <Feed key={round.n} posts={fresh} everything={round.all || total === news.posts.length} here={tab === 'browse'} active={on('browse')} root={feed} seen={seen} onSeen={setSeen} onOpen={open} onAgain={() => newRound(true)} />
       </div>
-      <Tabs tab={tab} covered={!!story} onPick={go} />
+      <Tabs tab={tab} covered={!!story || asking} onPick={go} />
+      {asking && <Picks posts={news.posts} onDone={(changed) => { setPicking(false); if (changed) { newRound(); document.getElementById('home')!.scrollTop = 0 } }} />}
       {missing && older && <p className="gone" role="status">That story is no longer available. <button onClick={close}>OK</button></p>}
       <div className={story ? 'page open' : 'page'} ref={page} role="dialog" aria-modal="true" aria-label="Breakdown" tabIndex={-1}>
         <div className="back"><button onClick={close}><ArrowLeft size={20} aria-hidden="true" />Back</button></div>

@@ -60,16 +60,42 @@ export function updates(html: string): NonNullable<Detail['updates']> {
   return found.reverse()
 }
 
-/** Reads the start of a page for the short description it offers to link previews. */
-export async function preview(url: string): Promise<string> {
+/** Reads the start of a page for the short description and the picture it offers to link previews. */
+export async function preview(url: string): Promise<{ about: string; image: string }> {
+  const nothing = { about: '', image: '' }
   try {
     const r = await fetch(url, { headers: { 'user-agent': 'dev-news-reader/0.1', accept: 'text/html' }, signal: AbortSignal.timeout(7_000) })
-    if (!r.ok || !r.body || !/html/.test(r.headers.get('content-type') ?? '')) return ''
+    if (!r.ok || !r.body || !/html/.test(r.headers.get('content-type') ?? '')) return nothing
     let html = ''
     const text = new TextDecoder()
     for await (const chunk of r.body) { html += text.decode(chunk, { stream: true }); if (html.length > 200_000 || /<\/head>/i.test(html)) break }
-    return described(html)
-  } catch { return '' }
+    return { about: described(html), image: pictured(html, url) }
+  } catch { return nothing }
+}
+const attr = (tag: string, name: string) => { const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i')); return m?.[1] ?? m?.[2] ?? '' }
+/** A picture made for this one page. Logos, icons and pictures that are too small are left out. */
+export function pictured(html: string, page: string): string {
+  const all = new Map<string, string>()
+  for (const tag of html.match(/<meta\s[^>]*>/gi) ?? []) { const k = (attr(tag, 'property') || attr(tag, 'name')).toLowerCase(); if (!all.has(k)) all.set(k, attr(tag, 'content')) }
+  const width = Number(all.get('og:image:width') || Infinity), height = Number(all.get('og:image:height') || 0)
+  if (width < 480 || height > width) return ''
+  for (const k of ['og:image:secure_url', 'og:image', 'twitter:image', 'twitter:image:src']) {
+    const raw = all.get(k)?.replaceAll('&amp;', '&').trim()
+    if (!raw) continue
+    try {
+      const u = new URL(raw, page)
+      if (u.protocol === 'http:') u.protocol = 'https:'
+      if (u.protocol !== 'https:' || u.href.length > 600 || /\.(svg|gif|ico)$/i.test(u.pathname) || /logo|favicon|avatar|placeholder|default|icon-?\d|apple-touch/i.test(u.pathname)) continue
+      return u.href
+    } catch { /* not an address */ }
+  }
+  return ''
+}
+/** The same picture on several stories is the site's own banner, and says nothing about any of them. */
+export function dropRepeats(items: { image?: string }[]) {
+  const n = new Map<string, number>()
+  for (const { image } of items) if (image) n.set(image, (n.get(image) ?? 0) + 1)
+  for (const i of items) if (i.image && n.get(i.image)! > 1) i.image = ''
 }
 export function described(html: string): string {
   for (const tag of html.match(/<meta\s[^>]*>/gi) ?? []) {

@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs'
 import { live, liveItem, type LiveItem } from '../src/content/live.ts'
 import { parseFeed, type Item } from './lib/feeds.ts'
 import { fromAdvisories, fromFeed, fromKev, fromMalware, merge } from './lib/live.ts'
-import { preview } from './lib/explain.ts'
+import { dropRepeats, preview } from './lib/explain.ts'
 import { begin } from './lib/history.ts'
 import { traffic } from './lib/traffic.ts'
 import { fromLive } from '../src/post.ts'
@@ -45,10 +45,17 @@ const everything = merge(all, now, KEEP)
 const edge = new Date(now.getTime() - DAYS * 86_400_000).toISOString()
 const merged = everything.filter((i) => i.at >= edge)
 
-// Pages describe themselves for link previews. Ask each page once, and remember the answer.
-const known = new Map(before.flatMap((i) => (i.about === undefined ? [] : [[i.id, i.about] as const])))
-const ask = merged.filter((i) => { if (known.has(i.id)) i.about = known.get(i.id)!; return i.about === undefined && (i.kind === 'Discussion' || i.kind === 'News') && i.url.startsWith('https://') })
-await each(ask.slice(0, 150), async (i) => { i.about = await preview(i.url) }, 12)
+// Pages describe themselves for link previews, in words and with a picture. Ask each page once, and remember the answer.
+// Records such as advisories and status pages only offer their site's logo, so they aren't asked.
+const known = new Map(before.map((i) => [i.id, i] as const))
+const ask = merged.filter((i) => {
+  const b = known.get(i.id)
+  if (b?.about !== undefined) i.about = b.about
+  if (b?.image !== undefined) i.image = b.image
+  return (i.kind === 'Discussion' || i.kind === 'News' || i.kind === 'Announcement') && i.url.startsWith('https://') && (i.image === undefined || (i.about === undefined && i.kind !== 'Announcement'))
+})
+await each(ask.slice(0, 200), async (i) => { const p = await preview(i.url); i.image = p.image; if (i.kind !== 'Announcement') i.about ??= p.about }, 12)
+dropRepeats(merged)
 
 const items = merged.flatMap((i) => { const r = liveItem.safeParse(i); if (!r.success) console.error(`Skipped ${i.id}`); return r.success ? [r.data] : [] })
 const older = before.length ? everything.filter((i) => i.at < edge && before.some((b) => b.id === i.id)) : []

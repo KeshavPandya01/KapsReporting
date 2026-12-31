@@ -35,6 +35,8 @@ export const liveItem = z.object({
   text: z.string().max(260).optional(),
   /** A page's own short description of itself, the one it offers for link previews. Empty means we looked and found none. */
   about: z.string().max(200).optional(),
+  /** The picture a page offers for link previews. Empty means we looked and found none worth showing. */
+  image: z.union([z.literal(''), z.url({ protocol: /^https$/ }).max(600)]).optional(),
   affected: z.string().max(90).optional(),
   fixed: z.string().max(60).optional(),
   urgent: z.boolean().optional(),
