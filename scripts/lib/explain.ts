@@ -61,16 +61,16 @@ export function updates(html: string): NonNullable<Detail['updates']> {
 }
 
 /** Reads the start of a page for the short description and the picture it offers to link previews. */
-export async function preview(url: string): Promise<{ about: string; image: string }> {
-  const nothing = { about: '', image: '' }
+export async function preview(url: string): Promise<{ about: string; image: string } | undefined> {
   try {
     const r = await fetch(url, { headers: { 'user-agent': 'dev-news-reader/0.1', accept: 'text/html' }, signal: AbortSignal.timeout(7_000) })
-    if (!r.ok || !r.body || !/html/.test(r.headers.get('content-type') ?? '')) return nothing
+    if (!r.ok || !r.body) return // busy or refused: not the same as having no picture, so it is asked again next time
+    if (!/html/.test(r.headers.get('content-type') ?? '')) return { about: '', image: '' }
     let html = ''
     const text = new TextDecoder()
     for await (const chunk of r.body) { html += text.decode(chunk, { stream: true }); if (html.length > 200_000 || /<\/head>/i.test(html)) break }
     return { about: described(html), image: pictured(html, url) }
-  } catch { return nothing }
+  } catch { return }
 }
 const attr = (tag: string, name: string) => { const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i')); return m?.[1] ?? m?.[2] ?? '' }
 /** A picture made for this one page. Logos, icons and pictures that are too small are left out. */
@@ -95,7 +95,7 @@ export function pictured(html: string, page: string): string {
 export function dropRepeats(items: { image?: string }[]) {
   const n = new Map<string, number>()
   for (const { image } of items) if (image) n.set(image, (n.get(image) ?? 0) + 1)
-  for (const i of items) if (i.image && n.get(i.image)! > 1) i.image = ''
+  for (const i of items) if (i.image && n.get(i.image)! > 2) i.image = ''
 }
 export function described(html: string): string {
   for (const tag of html.match(/<meta\s[^>]*>/gi) ?? []) {

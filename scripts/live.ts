@@ -33,7 +33,8 @@ await each(jobs, ([name, work]) => attempt(name, work))
 if (failed.length > jobs.length / 2) { console.error(`Too many sources failed, keeping the old feed:\n  ${failed.join('\n  ')}`); process.exit(1) }
 
 const previous = process.env.PREVIOUS_LIVE
-if (previous) await attempt('previous feed', async () => { before.push(...live.parse(JSON.parse(await read(previous))).items) })
+let last = ''
+if (previous) await attempt('previous feed', async () => { const p = live.parse(JSON.parse(await read(previous))); before.push(...p.items); last = p.updated })
 if (previous) await attempt('previous older stories', async () => { before.push(...live.parse(JSON.parse(await read(previous.replace('live.json', 'older.json')))).items) })
 
 const downloads = new Map<string, number>()
@@ -51,10 +52,17 @@ const known = new Map(before.map((i) => [i.id, i] as const))
 const ask = merged.filter((i) => {
   const b = known.get(i.id)
   if (b?.about !== undefined) i.about = b.about
-  if (b?.image !== undefined) i.image = b.image
+  // Until this date a busy site was remembered as having no picture, so those answers are asked for once more.
+  if (b?.image || (b?.image === '' && last > '2026-12-31T07:30')) i.image = b.image
   return (i.kind === 'Discussion' || i.kind === 'News' || i.kind === 'Announcement') && i.url.startsWith('https://') && (i.image === undefined || (i.about === undefined && i.kind !== 'Announcement'))
 })
-await each(ask.slice(0, 200), async (i) => { const p = await preview(i.url); i.image = p.image; if (i.kind !== 'Announcement') i.about ??= p.about }, 12)
+// One page at a time per site: asking for many at once gets us refused.
+const sites = new Map<string, LiveItem[]>()
+for (const i of ask.slice(0, 200)) { const h = new URL(i.url).host; sites.set(h, [...sites.get(h) ?? [], i]) }
+await each([...sites.values()], async (list) => {
+  for (const i of list) { const p = await preview(i.url); if (!p) continue; i.image = p.image; if (i.kind !== 'Announcement') i.about ??= p.about }
+}, 12)
+console.log(`Pictures: asked ${Math.min(ask.length, 200)} pages, ${merged.filter((i) => i.image).length} reports have one`)
 dropRepeats(merged)
 
 const items = merged.flatMap((i) => { const r = liveItem.safeParse(i); if (!r.success) console.error(`Skipped ${i.id}`); return r.success ? [r.data] : [] })
