@@ -71,6 +71,12 @@ export function Feed({ posts, everything, here, active, seen, onSeen, onOpen, on
               <div><dt>When</dt><dd>{whenOf(p)}</dd></div>
             </dl>
           </div>
+          <div className="extra">
+            <div><h3>Does it affect me?</h3><p>{p.affectsYou}</p></div>
+            <div><h3>What should I do?</h3><p>{p.action}</p></div>
+            {p.how?.steps?.map((s, n) => <div key={n} className="step">{n === 0 && <h3>{p.how!.title}</h3>}<p><i aria-hidden="true" />{s.title}</p></div>)}
+            <div className="sure"><h3>How sure is this?</h3><p>{p.trust}</p></div>
+          </div>
           <div className="foot">
             <button className="more" onClick={() => onOpen(p.id)}>Read the breakdown</button>
             <Actions post={p} />

@@ -16,9 +16,8 @@ const text = (p, s) => p.locator(s).innerText()
 // Pictures come from news sites. The checks use a stand-in, so they don't depend on those sites or load them.
 const photo = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#47a"/></svg>`
 const outside = (u) => u.protocol === 'https:' && !/github|goatcounter/.test(u.hostname)
-async function visit(name, options, steps, asked = true) {
+async function visit(name, options, steps) {
   const context = await browser.newContext(options)
-  if (asked) await context.addInitScript(() => { if (!localStorage.getItem('my-picks')) localStorage.setItem('my-picks', '{"asked":true}') })
   await context.route(outside, (r) => r.fulfill({ contentType: 'image/svg+xml', body: photo(1200, 630) }))
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
@@ -53,10 +52,10 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   check(`${name} a filter starts from its first story`, await p.evaluate(() => document.querySelector('#home').scrollTop) === 0)
   check(`${name} the chosen filter is in view`, await p.evaluate(() => { const b = document.querySelector('#home .picks [aria-pressed=true]').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth }))
   await p.locator('#home').getByRole('button', { name: 'All', exact: true }).click()
-  await p.getByRole('button', { name: '24 hours', exact: true }).click()
+  await p.locator('#home').getByRole('button', { name: '24 hours', exact: true }).click()
   await p.waitForTimeout(150)
   check(`${name} filters to 24 hours`, await p.getByText('in the last 24 hours').count() === 1)
-  await p.getByRole('button', { name: '24 hours', exact: true }).click()
+  await p.locator('#home').getByRole('button', { name: '24 hours', exact: true }).click()
   await tab(p, 'Saved')
   check(`${name} explains an empty saved list`, await p.getByText('Nothing saved yet').isVisible())
   await tab(p, 'Search')
@@ -81,7 +80,7 @@ const walk = (name, width, height) => visit(name, { viewport: { width, height },
   await p.waitForTimeout(450)
   check(`${name} home keeps its place`, await p.evaluate(() => document.querySelector('#home').scrollTop) > 100)
   await tab(p, 'Browse')
-  check(`${name} browse opens the swipe view`, await p.locator('.story').first().isVisible() && !await p.locator('#home').isVisible())
+  check(`${name} browse opens the swipe view`, await p.locator('.story').first().isVisible() && await p.evaluate(() => document.querySelector('#home').getBoundingClientRect().right <= 1))
   await p.waitForTimeout(300)
   const left = total - 1 // the breakdown opened from home counts as seen
   const swiped = []
@@ -169,43 +168,59 @@ try {
       await p.waitForTimeout(450)
       check('direct link closes', await p.locator('.page.open').count() === 0)
     }),
-    ...[[390, 844], [320, 568]].map(([width, height]) => visit(`questions ${width}`, { viewport: { width, height }, serviceWorkers: 'block' }, async (p) => {
-      await p.goto(url); await p.waitForSelector('.picker')
-      const n = `questions ${width}`, pick = (x) => p.locator('.picker').getByRole('button', { name: x, exact: true }).click()
-      check(`${n} the page behind is off`, await p.evaluate(() => document.querySelector('#home').inert && document.querySelector('.tabs').inert))
-      check(`${n} starts with nothing`, await p.getByText('Nothing picked yet').isVisible())
-      await pick('Python'); await pick('Linux'); await pick('Linux')
-      check(`${n} a second tap takes it back`, await p.locator('.stack [aria-pressed=true]').count() === 1)
-      await p.screenshot({ path: `test-results/picks-${width}-1.png` })
-      await pick('Next'); await pick('Outages'); await pick('Back')
-      check(`${n} back keeps the answers`, await p.locator('.stack [aria-pressed=true]').count() === 1)
-      await pick('Next'); await p.screenshot({ path: `test-results/picks-${width}-2.png` })
-      check(`${n} fits`, await p.evaluate(() => { const b = document.querySelector('.picker-body'); return b.scrollWidth <= b.clientWidth && document.querySelector('.picker-foot').getBoundingClientRect().bottom <= innerHeight + 1 }))
-      const said = parseInt(await text(p, '.picker-foot p'))
-      await pick('Show my feed'); await p.waitForSelector('#home li')
-      check(`${n} shows that many`, said > 0 && parseInt(await text(p, '#home .dim')) === said, String(said))
-      check(`${n} opens on your feed`, await p.getByRole('button', { name: 'For you', exact: true }).getAttribute('aria-pressed') === 'true')
-      const first = await p.locator('#home li strong').first().innerText()
-      await tab(p, 'Browse'); await p.waitForTimeout(200)
-      check(`${n} browse starts with yours and keeps the rest`, await p.locator('.story h2').first().innerText() === first && parseInt((await text(p, '.count')).split('/')[1]) > said)
-      await tab(p, 'Home'); await p.getByRole('button', { name: 'All', exact: true }).click()
-      check(`${n} all still shows everything`, parseInt(await text(p, '#home .dim')) > said)
-      await p.reload(); await p.waitForSelector('#home li')
-      check(`${n} asks only once`, await p.locator('.picker').count() === 0 && parseInt(await text(p, '#home .dim')) === said)
-      await p.getByRole('button', { name: 'Your picks' }).click(); await pick('Cancel')
-      check(`${n} cancel changes nothing`, parseInt(await text(p, '#home .dim')) === said)
-    }, false)),
-    visit('skip', { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
-      await p.goto(`${url}#openssh-10-7`); await p.waitForSelector('.page.open')
-      check('a shared story comes before the questions', await p.locator('.picker').count() === 0)
-      await p.goto('about:blank'); await p.goto(url); await p.locator('.picker').getByRole('button', { name: 'Skip' }).click()
-      check('skipping shows everything', await p.getByRole('button', { name: 'Pick topics' }).isVisible() && await p.getByRole('button', { name: 'For you' }).count() === 0)
-      await p.reload(); await p.waitForSelector(list); check('skipping is remembered', await p.locator('.picker').count() === 0)
-    }, false),
     ...['broken', 'tiny'].map((how) => visit(`${how} pictures`, { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, async (p) => {
       await p.route(outside, (r) => how === 'broken' ? r.abort() : r.fulfill({ contentType: 'image/svg+xml', body: photo(120, 120) }))
       await start(p); await p.waitForTimeout(900)
       check(`${how} pictures become drawings`, await p.evaluate(() => { const seen = [...document.querySelectorAll('#home .cover')].slice(0, 5); return seen.every((c) => c.classList.contains('drawn') && c.querySelector('.art path')) }))
+    })),
+    ...[[390, 844], [320, 568]].map(([width, height]) => visit(`swipe ${width}`, { viewport: { width, height }, hasTouch: true, isMobile: true, serviceWorkers: 'block' }, async (p, c) => {
+      await start(p)
+      const n = `swipe ${width}`, cdp = await c.newCDPSession(p)
+      const drag = async (x, y, dx, dy, lift = true) => {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+        for (let i = 1; i <= 12; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 12, y: y + dy * i / 12 }] }); await p.waitForTimeout(12) }
+        if (Math.abs(dx) < width * .2 && !dy) for (let i = 0; i < 12; i++) { await p.waitForTimeout(25); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx + i % 2, y }] }) } // a slow move, not a flick
+        if (lift) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(750) }
+      }
+      const at = () => p.evaluate(() => ({ tab: document.querySelector('.tabs [aria-current]').textContent, live: [...document.querySelectorAll('.view')].filter((v) => !v.inert).map((v) => v.id).join(), x: document.querySelector('.views').scrollLeft / innerWidth, hash: location.hash }))
+      const is = async (what, name, x) => { const a = await at(); check(`${n} ${what}`, a.tab === name && a.live === name.toLowerCase() && Math.abs(a.x - x) < .02, JSON.stringify(a)) }
+      const mid = height * .6, far = width * .85, go = -width * .7
+      await drag(far, mid, go, 0, false)
+      check(`${n} follows the finger`, await p.evaluate(() => { const x = document.querySelector('.views').scrollLeft / innerWidth; return x > .4 && x < .9 }))
+      await p.screenshot({ path: `test-results/swipe-${width}.png` })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(750)
+      await is('home to browse', 'Browse', 1)
+      const title = await p.locator('.story h2').first().innerText()
+      await drag(width / 2, height * .8, 0, -height * .55)
+      await is('up and down stays in browse', 'Browse', 1)
+      check(`${n} up shows the next story`, (await text(p, '.count')).startsWith('2/'), await text(p, '.count'))
+      await drag(far, mid, go, 0); await is('browse to search', 'Search', 2)
+      await drag(far, mid, go, 0); await is('search to saved', 'Saved', 3)
+      await drag(far, mid, go, 0); await is('nothing after saved', 'Saved', 3)
+      await drag(width * .15, mid, -go, 0); await is('and back', 'Search', 2)
+      await p.goBack(); await p.waitForTimeout(500); await is('the back button', 'Saved', 3)
+      await tab(p, 'Home'); await p.waitForTimeout(300); await is('a tap still works', 'Home', 0)
+      const row = await p.locator('#home .picks').boundingBox()
+      await drag(far, row.y + 20, go, 0); await is('the filters scroll by themselves', 'Home', 0)
+      await drag(far, row.y + 20, go, 0); await is('also at their end', 'Home', 0)
+      await drag(width * .6, mid, -width * .12, 0); await is('a small move goes back', 'Home', 0)
+      await tab(p, 'Browse'); await p.waitForTimeout(300)
+      check(`${n} browse keeps its place`, (await text(p, '.count')).startsWith('2/') && title.length > 0, await text(p, '.count'))
+      await p.setViewportSize({ width: height, height: width }); await p.waitForTimeout(400); await is('turning the phone', 'Browse', 1)
+    })),
+    ...[[375, 829], [390, 844], [412, 915]].map(([width, height]) => visit(`gaps ${width}`, { viewport: { width, height }, serviceWorkers: 'block' }, async (p) => {
+      await start(p); await tab(p, 'Browse'); await p.waitForTimeout(300)
+      const gaps = await p.evaluate(async () => {
+        for (let n = 0; n < 45; n++) { [...document.querySelectorAll('.story')].at(-2)?.scrollIntoView(); await new Promise((r) => setTimeout(r, 50)) }
+        return [...document.querySelectorAll('.story:not(.end)')].map((s) => {
+          const box = s.querySelector('.extra'), b = box.getBoundingClientRect(), fit = [...box.children].map((c) => c.getBoundingClientRect()).filter((r) => r.left < b.right - 5)
+          return { gap: Math.round((b.height - fit.reduce((t, r) => t + r.height, 0)) / (fit.length + 2)), cut: fit.some((r) => r.bottom > b.bottom + 1), shown: fit.length, title: s.querySelector('h2').textContent }
+        })
+      })
+      const sorted = gaps.map((g) => g.gap).sort((a, b) => a - b)
+      console.log(`gaps ${width}: ${gaps.length} cards, middle ${sorted[sorted.length >> 1]}px, 9 in 10 under ${sorted[Math.floor(sorted.length * .9)]}px, largest ${sorted.at(-1)}px`)
+      check(`gaps ${width} no large empty space`, sorted[Math.floor(sorted.length * .9)] <= 30, JSON.stringify(gaps.filter((g) => g.gap > 30).slice(0, 4)))
+      check(`gaps ${width} nothing is cut in half`, !gaps.some((g) => g.cut), gaps.find((g) => g.cut)?.title)
     })),
     visit('pictures', { viewport: { width: 320, height: 568 }, serviceWorkers: 'block' }, async (p) => {
       await start(p); await tab(p, 'Browse'); await p.waitForTimeout(900)
@@ -306,4 +321,4 @@ try {
   ])
 } finally { await browser.close(); await server.close() }
 if (problems.length) { console.error(problems.join('\n')); process.exit(1) }
-console.log('Phone checks passed: 3 screen sizes, offline, failed load, no live feed, direct and shared links, seen stories, every story page, the two questions, missing pictures, reduced motion.')
+console.log('Phone checks passed: 3 screen sizes, offline, failed load, no live feed, direct and shared links, seen stories, every story page, swiping between tabs, missing pictures, reduced motion.')

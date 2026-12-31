@@ -1,15 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft } from 'lucide-react'
 import { load, loadOlder, type News } from './load.ts'
 import { find, type Post } from './post.ts'
 import { useSaved } from './saved.ts'
-import { markSeen, unseen } from './seen.ts'
+import { isSeen, markSeen, unseen } from './seen.ts'
 import { Article } from './Article.tsx'
 import { Feed } from './Feed.tsx'
 import { Headlines } from './Headlines.tsx'
-import { Picks } from './Picks.tsx'
-import { useTaste, yoursFirst } from './taste.ts'
 import { count } from './count.ts'
 import { calm } from './calm.ts'
 import { Mark, NAME } from './Brand.tsx'
@@ -40,10 +38,8 @@ export function App() {
   const [failed, setFailed] = useState(false)
   const [seen, setSeen] = useState(0)
   // Browse shows only new stories. Its list is fixed until the next refresh, so nothing vanishes while someone swipes.
-  const taste = useTaste()
-  const [picking, setPicking] = useState(false)
   const [round, setRound] = useState({ n: 0, all: false })
-  const fresh = useMemo(() => (!news ? [] : yoursFirst(round.all ? news.posts : unseen(news.posts), taste)), [news, round, taste])
+  const fresh = useMemo(() => (!news ? [] : round.all ? news.posts : unseen(news.posts)), [news, round])
   const [openId, setOpenId] = useState(inHash)
   const [tab, setTab] = useState<Tab>(() => tabOf(inHash()) ?? 'home') // a story opens over the tab it was picked from
   if (tabOf(openId) && tabOf(openId) !== tab) setTab(tabOf(openId)!)
@@ -114,6 +110,30 @@ export function App() {
     return () => removeEventListener('keydown', esc)
   }, [story, close])
 
+  // The four tabs lie side by side, and a sideways swipe moves between them. The browser does the moving, so it follows the finger.
+  const pager = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState<Tab>() // the tab that fills most of the screen during a swipe
+  const facing = near ?? tab
+  const settling = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const line = useCallback(() => { const x = pager.current; if (x) x.scrollLeft = TABS.indexOf(tab) * x.clientWidth }, [tab])
+  useLayoutEffect(line, [line, !news])
+  useEffect(() => {
+    if (!pager.current) return
+    const o = new ResizeObserver(line) // turning the phone must not leave two tabs half visible
+    o.observe(pager.current)
+    return () => o.disconnect()
+  }, [line, !news])
+  const swiping = () => {
+    const x = pager.current!, at = x.scrollLeft / x.clientWidth, to = TABS[Math.round(at)]!
+    setNear(to === tab ? undefined : to)
+    clearTimeout(settling.current)
+    if (Math.abs(at - Math.round(at)) < .01) settling.current = setTimeout(() => { setNear(undefined); if (to !== tab) location.hash = to }, 80)
+  }
+  useEffect(() => () => clearTimeout(settling.current), [])
+  // Stories read elsewhere leave Browse while it is out of sight, so nothing changes in front of the reader.
+  const away = tab !== 'browse' && !near && !story
+  useEffect(() => { if (away && seen === 0 && !round.all && fresh.some(isSeen)) newRound() }, [away])
+
   if (!news) {
     return (
       <div className={failed ? 'wait-screen' : 'loading'} role="status">
@@ -129,26 +149,24 @@ export function App() {
   }
 
   const go = (t: Tab) => {
-    if (t === 'browse' && (t === tab || seen === 0)) newRound() // tapping it again asks for new stories
+    if (t === 'browse' && t === tab) newRound() // tapping it again asks for new stories
     if (t === tab) { if (t !== 'browse') document.getElementById(t)!.scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }) }
     else { flushSync(() => setOpenId(t)); location.hash = t }
     if (t === 'search') document.querySelector<HTMLInputElement>('#search input')!.focus() // must happen inside the tap, or phones keep the keyboard closed
   }
   const total = fresh.length
-  const asking = !story && !missing && (picking || !taste.asked) // someone who follows a link reads that story first
-  const on = (t: Tab) => t === tab && !story && !asking
+  const on = (t: Tab) => t === tab && !story
   return (
     <>
-      <header className={tab === 'browse' ? 'bar over' : 'bar'} inert={!!story || asking}>
+      <header className={facing === 'browse' ? 'bar over' : 'bar'} inert={!!story}>
         <h1><button onClick={() => go('home')}><Mark />{NAME}</button></h1>
-        <span className="count">{tab !== 'browse' ? today() : seen < total ? `${seen + 1}/${total}` : 'done'}</span>
+        <span className="count">{facing !== 'browse' ? today() : seen < total ? `${seen + 1}/${total}` : 'done'}</span>
       </header>
-      <div className={story ? 'views behind' : 'views'}>
-        {(['home', 'search', 'saved'] as const).map((v) => <Headlines key={v} view={v} here={v === tab} active={on(v)} posts={news.posts} updated={news.updated} onOpen={open} onPicks={() => setPicking(true)} />)}
+      <div className={story ? 'views behind' : 'views'} ref={pager} onScroll={(e) => { if (e.target === pager.current) swiping() }}>
+        {(['home', 'search', 'saved'] as const).map((v) => <Headlines key={v} view={v} here={v === tab} active={on(v)} posts={news.posts} updated={news.updated} onOpen={open} />)}
         <Feed key={round.n} posts={fresh} everything={round.all || total === news.posts.length} here={tab === 'browse'} active={on('browse')} root={feed} seen={seen} onSeen={setSeen} onOpen={open} onAgain={() => newRound(true)} />
       </div>
-      <Tabs tab={tab} covered={!!story || asking} onPick={go} />
-      {asking && <Picks posts={news.posts} onDone={(changed) => { setPicking(false); if (changed) { newRound(); document.getElementById('home')!.scrollTop = 0 } }} />}
+      <Tabs tab={facing} covered={!!story} onPick={go} />
       {missing && older && <p className="gone" role="status">That story is no longer available. <button onClick={close}>OK</button></p>}
       <div className={story ? 'page open' : 'page'} ref={page} role="dialog" aria-modal="true" aria-label="Breakdown" tabIndex={-1}>
         <div className="back"><button onClick={close}><ArrowLeft size={20} aria-hidden="true" />Back</button></div>

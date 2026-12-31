@@ -17,8 +17,8 @@ Developers want to know what happened in tech in the last 24 hours without readi
 
 - **Covers.** Every story has a picture the app draws itself (`src/art.ts`), from its topic and logo. The drawing means something: a wall with a brick missing (vulnerability), a group of infected packages (malware), rings broken open (breach), uptime bars that drop (outage), steps up (release), a field of dots (AI), contour lines (research), lines of print (other news). A story always gets the same drawing. It is used when a story has no picture of its own.
 - **Pictures** (user's wish, 31 December 2026). A story shows the picture its own source offers for link previews, loaded from the source and labelled with its name. We never copy or edit it. Logos, small or upright pictures and banners used on several stories are refused (`pictured` in `scripts/lib/explain.ts`), and a picture that doesn't load becomes our drawing.
-- **In Browse** the picture fills the top of the card under the name, and a soft copy of it melts into the page.
-- **Two questions** on the first visit (`src/Picks.tsx`, `src/taste.ts`): what you work with, and what you want to hear about. They create the "For you" list and put those stories first in Browse. Nothing is hidden, they can be skipped, and the answers never leave the device. Someone who follows a link reads that story first.
+- **In Browse** the picture is shown whole at the top of the card. Under the facts come "Does it affect me?", "What should I do?" and the first steps of what happened, as many as fit the screen, so a tall phone has no empty space.
+- **Swipe sideways** to move between Home, Browse, Search and Saved.
 - **Colour is the topic**, never decoration. Reds for security, orange for outages, blue for releases, teal for AI, green for research, grey for the rest. Each topic has a deep ground, two quiet tones and one bright part.
 - **One large cover** on Home, for the newest story. All other stories have the same small one.
 - **On a Browse card** the words keep their size and the cover takes the space that is left. The diagram is on the breakdown page.
